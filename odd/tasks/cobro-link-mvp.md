@@ -103,10 +103,9 @@ mutation/transition coverage of the state machine.
 | T2 | Auth (Auth.js credentials, protected /app) | S4, S5 | inline | 8f2d310 |
 | T3 | Clients CRUD + quote/invoice creation with line items + money math | S4, S5 | worker | 5e77b7d |
 | T4 | Invoice state machine + tests (invalid transitions rejected) + 72-byte acceptance case | S4, S5 | worker | 73dade3 |
-| T5 | Public pay link + Stripe checkout + idempotent webhook + credential throttling | S4, S5 | worker | — |
-| T5 | Public pay page + Stripe checkout + idempotent webhook → paid | S4 | inline | — |
-| T6 | Cron: overdue flag + reminder stub (Notifier interface) | S4 | inline | — |
-| T7 | Dashboard metrics + chart | S4 | inline | — |
+| T5 | Public pay link + Stripe checkout + idempotent webhook + credential throttling | S4, S5 | worker | 243e899 (+ correction 7d277ec) |
+| T6 | Cron: overdue flag + reminder stub (Notifier interface) | S4, S5 | worker | 9e00db7 |
+| T7 | Dashboard metrics + chart | S4, S5 | worker | — |
 | T8 | Playwright E2E happy path + README with metrics + Vercel deploy | S4 | inline | — |
 
 Slices ≈ 400 authored lines, one commit each, feature branch from main.
