@@ -9,6 +9,24 @@ jobs:
   verify:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cobro
+          POSTGRES_PASSWORD: cobro
+          POSTGRES_DB: cobro_link
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cobro -d cobro_link"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://cobro:cobro@localhost:5432/cobro_link
+
     steps:
       - uses: actions/checkout@v4
 
@@ -26,7 +44,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Unit tests
+      - name: Apply migrations
+        run: npx drizzle-kit migrate
+
+      - name: Unit and integration tests
         run: npm test
 
       - name: Build

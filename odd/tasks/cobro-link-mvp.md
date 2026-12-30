@@ -99,7 +99,7 @@ mutation/transition coverage of the state machine.
 
 | ID | Task | Specs | Route | Commit |
 |----|------|-------|-------|--------|
-| T1 | Scaffold Next.js + Drizzle + migrations + CI skeleton | S3, S4 | inline | — |
+| T1 | Scaffold Next.js + Drizzle + migrations + CI skeleton | S3, S4 | inline | 38e6549 |
 | T2 | Auth (Auth.js credentials, protected /app) | S4 | inline | — |
 | T3 | Clients CRUD + quote/invoice creation with line items + money math | S4 | inline | — |
 | T4 | Invoice state machine + tests (invalid transitions rejected) | S4 | inline | — |
