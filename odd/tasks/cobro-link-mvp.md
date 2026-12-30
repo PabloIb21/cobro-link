@@ -136,5 +136,20 @@ two advisories, both fixed in commit b020418 (test-first):
 with a Buffer.byteLength refine + boundary test (72 two-byte chars);
 (2) CI typecheck ran without `next typegen`, breaking pristine checkouts
 (LayoutProps global types) — typegen step added before typecheck.
-Native review escalated (item 2) is blocked on the user's model routing
-config (review-risk / review-reliability keys).
+
+L7: Native review (lineage review-995ef458deab490a, committed range
+38e6549..d3e84c8, lenses risk+reliability) found one CRITICAL deterministic
+regression: R3-dbless-test-hook-failure — file-scope afterAll called
+getDb() outside the skipIf guard, so DB-less test runs crashed instead of
+skipping. Correction plan captured (2/200 diff lines), fixed in commit
+4982d96 (verified: without DATABASE_URL -> exit 0, 4 skipped; with -> 17
+passed). Targeted validator approved; authority burned. Six informational
+advisories logged as follow-ups, folded into upcoming tasks:
+- R1-no-throttle-on-credential-endpoints -> MUST land with/before T5
+  (public payment pages expose the surface).
+- R3-guard-and-actions-unproved (guard redirect/actions untested) and
+  R3-byte-boundary-acceptance-gap (no 72-byte acceptance case) -> T4
+  testing slice.
+- R1-session-secret-provisioning (AUTH_SECRET deployment docs) and
+  R1-nextauth-beta-channel (npm audit step in CI, keep beta pin exact)
+  -> T8 deploy slice.
