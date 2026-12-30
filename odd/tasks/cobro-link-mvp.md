@@ -101,8 +101,8 @@ mutation/transition coverage of the state machine.
 |----|------|-------|-------|--------|
 | T1 | Scaffold Next.js + Drizzle + migrations + CI skeleton | S3, S4 | inline | 38e6549 |
 | T2 | Auth (Auth.js credentials, protected /app) | S4, S5 | inline | 8f2d310 |
-| T3 | Clients CRUD + quote/invoice creation with line items + money math | S4 | inline | — |
-| T4 | Invoice state machine + tests (invalid transitions rejected) | S4 | inline | — |
+| T3 | Clients CRUD + quote/invoice creation with line items + money math | S4, S5 | worker | 5e77b7d |
+| T4 | Invoice state machine + tests (invalid transitions rejected) + 72-byte acceptance case | S4, S5 | worker | — |
 | T5 | Public pay page + Stripe checkout + idempotent webhook → paid | S4 | inline | — |
 | T6 | Cron: overdue flag + reminder stub (Notifier interface) | S4 | inline | — |
 | T7 | Dashboard metrics + chart | S4 | inline | — |
@@ -148,8 +148,9 @@ advisories logged as follow-ups, folded into upcoming tasks:
 - R1-no-throttle-on-credential-endpoints -> MUST land with/before T5
   (public payment pages expose the surface).
 - R3-guard-and-actions-unproved (guard redirect/actions untested) and
-  R3-byte-boundary-acceptance-gap (no 72-byte acceptance case) -> T4
-  testing slice.
+  R1-no-throttle moved to their natural owners: guard tests need a real
+  request/session context, so they land in T8's Playwright E2E; throttle
+  still lands with T5. The 72-byte acceptance case lands in T4.
 - R1-session-secret-provisioning (AUTH_SECRET deployment docs) and
   R1-nextauth-beta-channel (npm audit step in CI, keep beta pin exact)
   -> T8 deploy slice.
