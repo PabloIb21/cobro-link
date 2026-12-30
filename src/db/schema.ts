@@ -135,6 +135,19 @@ export const reminders = pgTable("reminders", {
   channel: text("channel").notNull().default("log"),
 });
 
+/**
+ * Fixed-window rate-limit counter (T5 credential throttling): one row per
+ * throttle key (e.g. `login:{email}`, `login:ip:{ip}`). `window_start` marks
+ * the current window; an upsert either increments `count` inside it or resets
+ * both when the window has rolled over (src/lib/rate-limit.ts).
+ */
+export const throttleCounters = pgTable("throttle_counters", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  key: text("key").notNull().unique(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull().default(0),
+});
+
 export type User = typeof users.$inferSelect;
 export type Client = typeof clients.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;

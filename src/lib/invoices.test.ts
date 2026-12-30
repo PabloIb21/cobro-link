@@ -13,6 +13,7 @@ import {
 import { createClient } from "@/lib/clients";
 import {
   createDraftInvoice,
+  getPublicInvoiceByToken,
   listInvoices,
   markAllOverdue,
   markPaidByToken,
@@ -418,6 +419,42 @@ describe.skipIf(!process.env.DATABASE_URL)("invoices domain", () => {
     // A future due date protects the row; drafts are never touched.
     expect(await readStatus(futureSent.id)).toBe("sent");
     expect(await readStatus(pastDraft.id)).toBe("draft");
+  });
+
+  it("getPublicInvoiceByToken returns items and totals for a valid token", async () => {
+    const userId = await newUser();
+    const client = await newClient(userId);
+    const created = await createDraftInvoice(userId, invoiceInput(client.id));
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const invoice = await getPublicInvoiceByToken(
+      created.invoice.publicToken,
+    );
+    if (!invoice) throw new Error("expected a public invoice for a valid token");
+
+    const year = new Date().toISOString().slice(0, 4);
+    expect(invoice).toMatchObject({
+      number: `INV-${year}-1`,
+      status: "draft",
+      issueDate: new Date().toISOString().slice(0, 10),
+      dueDate: "2030-01-31",
+      subtotalCents: 382500,
+      taxCents: 61200,
+      totalCents: 443700,
+      currency: "MXN",
+      clientName: client.name,
+    });
+    // Items render in authoring order (position), never insert order.
+    expect(invoice.items).toEqual([
+      { description: "API integration", qty: 2, unitPriceCents: 150000 },
+      { description: "Design review", qty: 1, unitPriceCents: 45000 },
+      { description: "Hosting retainer", qty: 3, unitPriceCents: 12500 },
+    ]);
+  });
+
+  it("getPublicInvoiceByToken returns null for an unknown token", async () => {
+    expect(await getPublicInvoiceByToken(randomUUID())).toBeNull();
   });
 });
 

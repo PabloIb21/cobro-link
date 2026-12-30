@@ -1,0 +1,75 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { getPublicInvoiceByToken } from "@/lib/invoices";
+import { insertPendingPayment } from "@/lib/payments";
+import { getStripe } from "@/lib/stripe";
+
+/**
+ * Public pay action (T5) — no session and no ownership checks: the
+ * opaque public token IS the capability. Every failure mode surfaces as
+ * a redirect back to the page with an error code, so the page renders a
+ * state instead of the action crashing.
+ */
+export async function payAction(formData: FormData): Promise<void> {
+  const token = String(formData.get("token") ?? "");
+
+  const invoice = await getPublicInvoiceByToken(token);
+  if (!invoice || (invoice.status !== "sent" && invoice.status !== "overdue")) {
+    redirect(`/pay/${token}?error=unavailable`);
+  }
+
+  const stripe = getStripe();
+  if (!stripe) {
+    // No STRIPE_SECRET_KEY on this deployment: a state, never a crash.
+    redirect(`/pay/${token}?error=not_configured`);
+  }
+
+  // Money reaches Stripe as integer cents in the invoice's currency
+  // (MXN — src/lib/money.ts); Stripe expects lowercase ISO codes.
+  const session = await stripe.checkout.sessions.create({
+    mode: "payment",
+    line_items: invoice.items.map((item) => ({
+      quantity: item.qty,
+      price_data: {
+        currency: invoice.currency.toLowerCase(),
+        unit_amount: item.unitPriceCents,
+        product_data: { name: item.description },
+      },
+    })),
+    metadata: { invoiceToken: token },
+    success_url: `${await requestOrigin()}/pay/${token}?status=success`,
+    cancel_url: `${await requestOrigin()}/pay/${token}?status=cancelled`,
+  });
+
+  if (!session.url) {
+    redirect(`/pay/${token}?error=unavailable`);
+  }
+
+  // Reserve the pending payments row keyed by the session before the
+  // redirect, so a completed webhook always finds its stripe_session_id.
+  await insertPendingPayment({
+    invoiceId: invoice.id,
+    stripeSessionId: session.id,
+    amountCents: invoice.totalCents,
+  });
+
+  redirect(session.url);
+}
+
+/** Absolute origin of this request, for Stripe's return URLs. */
+async function requestOrigin(): Promise<string> {
+  const headerList = await headers();
+  const host =
+    headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "localhost:3000";
+  const forwardedProto = headerList.get("x-forwarded-proto");
+  const proto =
+    forwardedProto ??
+    (host.startsWith("localhost") || host.startsWith("127.0.0.1")
+      ? "http"
+      : "https");
+
+  return `${proto}://${host}`;
+}

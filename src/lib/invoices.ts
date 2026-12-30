@@ -280,6 +280,68 @@ export async function markPaidByToken(
 }
 
 /**
+ * Public pay-page read (T5): one invoice by its opaque payment token —
+ * items and totals, no ownership fields, because /pay/[token] must never
+ * learn who owns the invoice. The page decides visibility per status;
+ * this read stays status-agnostic so every state can render its own.
+ */
+export type PublicInvoice = {
+  id: string;
+  number: string;
+  status: InvoiceStatus;
+  issueDate: string;
+  dueDate: string;
+  subtotalCents: number;
+  taxCents: number;
+  totalCents: number;
+  currency: string;
+  clientName: string;
+  items: Array<{
+    description: string;
+    qty: number;
+    unitPriceCents: number;
+  }>;
+};
+
+export async function getPublicInvoiceByToken(
+  publicToken: string,
+): Promise<PublicInvoice | null> {
+  const db = getDb();
+
+  const [invoice] = await db
+    .select({
+      id: invoices.id,
+      number: invoices.number,
+      status: invoices.status,
+      issueDate: invoices.issueDate,
+      dueDate: invoices.dueDate,
+      subtotalCents: invoices.subtotalCents,
+      taxCents: invoices.taxCents,
+      totalCents: invoices.totalCents,
+      currency: invoices.currency,
+      clientName: clients.name,
+    })
+    .from(invoices)
+    .innerJoin(clients, eq(invoices.clientId, clients.id))
+    .where(eq(invoices.publicToken, publicToken))
+    .limit(1);
+
+  if (!invoice) return null;
+
+  const items = await db
+    .select({
+      description: invoiceItems.description,
+      qty: invoiceItems.qty,
+      unitPriceCents: invoiceItems.unitPriceCents,
+    })
+    .from(invoiceItems)
+    .where(eq(invoiceItems.invoiceId, invoice.id))
+    .orderBy(invoiceItems.position);
+
+  return { ...invoice, items };
+}
+
+/**
  * Cron-wide entry (T6): flips every `sent` invoice whose due date has
  * passed to `overdue` — one compare-and-swap per row, so a row that
  * changed since the read (e.g. paid by the webhook) is skipped, never

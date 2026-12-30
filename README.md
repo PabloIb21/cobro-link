@@ -20,6 +20,22 @@ npm run dev
 `.env` holds a single var in local dev: `DATABASE_URL`. Never commit `.env`;
 production points the same var at Neon.
 
+## Environment
+
+| Variable | Required | What it is |
+|----------|----------|------------|
+| `DATABASE_URL` | always | PostgreSQL connection string — locally `postgresql://cobro:cobro@localhost:5432/cobro_link` (docker compose), Neon in production. |
+| `AUTH_SECRET` | production | Auth.js session signing secret — generate one with `openssl rand -base64 32` and set it in your Vercel project. |
+| `STRIPE_SECRET_KEY` | to accept payments | Stripe **test-mode** secret API key — Stripe Dashboard → Developers → API keys. Test-mode keys carry the `sk_test_` prefix; live keys are out of MVP scope. |
+| `STRIPE_WEBHOOK_SECRET` | to settle payments | Signing secret for the `checkout.session.completed` webhook — Stripe Dashboard → Developers → Webhooks (endpoint `/api/stripe/webhook`), or `stripe listen --forward-to localhost:3000/api/stripe/webhook` for local end-to-end runs. Test-mode secrets carry the `whsec_` prefix. |
+
+Keys live only in the environment — `.env` locally, Vercel project
+settings in production — never in code. The suite, typecheck, lint and
+build all pass with **no** Stripe keys set: without them the pay page
+renders a neutral "payments are not configured" state instead of
+creating a checkout session. Vercel Cron configuration arrives with T6
+(overdue reminders).
+
 ## Scripts
 
 | Script | What it does |

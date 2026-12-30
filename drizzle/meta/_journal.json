@@ -8,6 +8,13 @@
       "when": 1798604521614,
       "tag": "0000_slim_toad",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798660583626,
+      "tag": "0001_throttle_counters",
+      "breakpoints": true
     }
   ]
 }

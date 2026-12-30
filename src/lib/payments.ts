@@ -1,0 +1,91 @@
+import { eq } from "drizzle-orm";
+
+import { getDb } from "@/db";
+import { invoices, payments } from "@/db/schema";
+import { markPaidByToken } from "@/lib/invoices";
+
+/**
+ * Payments domain logic (T5). No Stripe SDK and no Next.js imports here:
+ * processCheckoutCompleted is a PURE function of its payload + database,
+ * so the webhook's correctness — idempotency and the paid transition —
+ * is fully testable without any Stripe API call. The webhook route
+ * (src/app/api/stripe/webhook/route.ts) owns signature verification and
+ * field mapping; this module owns what a verified event does.
+ */
+
+/** Verified fields of a `checkout.session.completed` event. */
+export type CheckoutCompletedPayload = {
+  /** Stripe Checkout Session id — the idempotency key. */
+  id: string;
+  /** Our metadata field: the invoice's public payment token. */
+  invoiceToken: string;
+  /** `amount_total` from Stripe, integer cents (MXN). */
+  amountCents: number;
+};
+
+export type ProcessCheckoutCompletedResult =
+  | { ok: true; settled: boolean }
+  | { ok: false; reason: "not_found" };
+
+/**
+ * Records a completed Checkout Session and settles its invoice.
+ *
+ * Idempotency is structural, not procedural:
+ * 1. The insert targets the unique index on stripe_session_id with
+ *    ON CONFLICT DO NOTHING — a duplicate delivery inserts nothing.
+ * 2. markPaidByToken is still attempted on every delivery (a first one
+ *    that crashed between insert and transition must be recoverable by
+ *    Stripe's retry); it is a compare-and-swap, so a replay against an
+ *    already-paid invoice is a no-op, and a draft/void invoice never
+ *    flips.
+ */
+export async function processCheckoutCompleted(
+  payload: CheckoutCompletedPayload,
+): Promise<ProcessCheckoutCompletedResult> {
+  const db = getDb();
+
+  const [invoice] = await db
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(eq(invoices.publicToken, payload.invoiceToken))
+    .limit(1);
+
+  if (!invoice) return { ok: false, reason: "not_found" };
+
+  await db
+    .insert(payments)
+    .values({
+      invoiceId: invoice.id,
+      stripeSessionId: payload.id,
+      amountCents: payload.amountCents,
+      status: "completed",
+    })
+    .onConflictDoNothing({ target: payments.stripeSessionId });
+
+  const transition = await markPaidByToken(payload.invoiceToken);
+
+  return { ok: true, settled: transition.ok };
+}
+
+/**
+ * Pay-page side of the flow: reserve a pending payments row keyed by
+ * the Checkout Session before the client is redirected to Stripe, so a
+ * completed session always lands on an existing (unique) stripe_session_id.
+ * The unique index makes a double-submit of the same session a no-op.
+ */
+export async function insertPendingPayment(input: {
+  invoiceId: string;
+  stripeSessionId: string;
+  amountCents: number;
+}): Promise<void> {
+  const db = getDb();
+  await db
+    .insert(payments)
+    .values({
+      invoiceId: input.invoiceId,
+      stripeSessionId: input.stripeSessionId,
+      amountCents: input.amountCents,
+      status: "pending",
+    })
+    .onConflictDoNothing({ target: payments.stripeSessionId });
+}
