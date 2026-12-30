@@ -172,3 +172,22 @@ Lineage remains in correction_required state, un-burned, pending the
 facade fix. Non-blocking advisories from this review (x-forwarded-for
 trust, unthrottled public pay action, unbounded throttle rows, untested
 action wiring, unpruned counters) logged for T8/backlog triage.
+
+L9: T8 native review (lineage review-d459b19dfe1ddc8e, base 6600e14,
+escalated shell_source): found 1 BLOCKER (R3-ci-e2e-browser-matrix — the
+E2E browser under test was pinned only by Playwright's implicit default;
+empirically the local run was single-chromium, but the pin-by-config
+hardening is correct) and 6 informational advisories. Correction commit
+eb24b65: explicit projects:[{name:'chromium'}] + README staleness fix
+(the bullet still described the pay-link gap this same change closed —
+real doc bug). The targeted validator CONFIRMED the chromium fix
+(original_criteria: passed) but REJECTED the correction because the
+README edit was outside the frozen finding's scope — provider maps
+corrections only to frozen findings; the README fix belonged in a
+separate non-review commit. Lineage stopped at native_stop_required;
+no recovery attempted (requires maintainer authorization). Lesson:
+correction edits map ONLY to the frozen finding set — fix advisories
+outside the review transaction. The validator's factual claim that the
+pay-link exposure was "never delivered" is incorrect (it shipped in
+ce6546a, the candidate itself); the code and README as committed are
+consistent and verified.
