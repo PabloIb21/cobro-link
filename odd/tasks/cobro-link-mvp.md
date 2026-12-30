@@ -140,7 +140,7 @@ with a Buffer.byteLength refine + boundary test (72 two-byte chars);
 
 L7: Native review (lineage review-995ef458deab490a, committed range
 38e6549..d3e84c8, lenses risk+reliability) found one CRITICAL deterministic
-regression: R3-dbless-test-hook-failure — file-scope afterAll called
+regression — file-scope afterAll called
 getDb() outside the skipIf guard, so DB-less test runs crashed instead of
 skipping. Correction plan captured (2/200 diff lines), fixed in commit
 4982d96 (verified: without DATABASE_URL -> exit 0, 4 skipped; with -> 17
@@ -155,3 +155,21 @@ advisories logged as follow-ups, folded into upcoming tasks:
 - R1-session-secret-provisioning (AUTH_SECRET deployment docs) and
   R1-nextauth-beta-channel (npm audit step in CI, keep beta pin exact)
   -> T8 deploy slice.
+
+L8: T5 native review (lineage review-a8f7e50d113a6912, escalated item 2)
+found four real defects in the pay flow — two born from the parent's own
+worker mandate: (1) checkout charged the pre-tax subtotal while the page
+presented the IVA-inclusive total; (2) the reserved pending payments row
+was never completed by the webhook (ON CONFLICT DO NOTHING no-op'd
+against it — every production payment stayed pending forever); (3) pay
+page crashed on inherited-key query params (toString rendered as JSX);
+(4) payAction had no error handling for Stripe/DB failures. All four
+fixed in commit 7d277ec (test-first, 72/72 incl. the reserved-row
+production path). The review's correction-plan capture is BLOCKED by a
+facade defect: gentle_review_capture rejects the STATUS's verbatim
+binding with a received_sha256 constant across three attempts with
+different content — provider-side, documented for upstream report.
+Lineage remains in correction_required state, un-burned, pending the
+facade fix. Non-blocking advisories from this review (x-forwarded-for
+trust, unthrottled public pay action, unbounded throttle rows, untested
+action wiring, unpruned counters) logged for T8/backlog triage.
