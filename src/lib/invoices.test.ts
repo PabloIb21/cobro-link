@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { Client } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { closeDb, getDb } from "@/db";
@@ -7,9 +8,17 @@ import {
   invoiceItems as invoiceItemsTable,
   invoices as invoicesTable,
   users,
+  type InvoiceStatus,
 } from "@/db/schema";
 import { createClient } from "@/lib/clients";
-import { createDraftInvoice, listInvoices } from "@/lib/invoices";
+import {
+  createDraftInvoice,
+  listInvoices,
+  markAllOverdue,
+  markPaidByToken,
+  sendInvoice,
+  voidInvoice,
+} from "@/lib/invoices";
 import { createUser } from "@/lib/users";
 import { invoiceInputSchema } from "@/lib/validation/invoices";
 
@@ -42,10 +51,49 @@ async function newClient(userId: string): Promise<{ id: string; name: string }> 
   return { id: client.id, name };
 }
 
-function invoiceInput(clientId: string) {
+/**
+ * A draft invoice whose status (and optionally due date) has been set
+ * directly — the state-machine tests need source statuses the domain
+ * itself never mints.
+ */
+async function seedInvoice(
+  userId: string,
+  status: InvoiceStatus,
+  dueDate: string,
+): Promise<{ id: string; publicToken: string }> {
+  const client = await newClient(userId);
+  const created = await createDraftInvoice(
+    userId,
+    invoiceInput(client.id, dueDate),
+  );
+  if (!created.ok) throw new Error("test setup failed: could not create invoice");
+
+  const db = getDb();
+  await db
+    .update(invoicesTable)
+    .set({ status, dueDate })
+    .where(eq(invoicesTable.id, created.invoice.id));
+
+  return {
+    id: created.invoice.id,
+    publicToken: created.invoice.publicToken,
+  };
+}
+
+async function readStatus(invoiceId: string): Promise<InvoiceStatus> {
+  const db = getDb();
+  const [row] = await db
+    .select({ status: invoicesTable.status })
+    .from(invoicesTable)
+    .where(eq(invoicesTable.id, invoiceId))
+    .limit(1);
+  return row.status;
+}
+
+function invoiceInput(clientId: string, dueDate: string = "2030-01-31") {
   return {
     clientId,
-    dueDate: "2030-01-31",
+    dueDate,
     taxRateBp: 1600,
     items: [
       { description: "API integration", qty: 2, unitPriceCents: 150000 },
@@ -210,6 +258,166 @@ describe.skipIf(!process.env.DATABASE_URL)("invoices domain", () => {
     expect(rows[1].number).toMatch(/-1$/);
     expect(rows[0].status).toBe("draft");
     expect(rows[0].totalCents).toBe(443700);
+  });
+
+  it("owner can send a draft and then void it; void is terminal", async () => {
+    const userId = await newUser();
+    const client = await newClient(userId);
+    const created = await createDraftInvoice(userId, invoiceInput(client.id));
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const invoiceId = created.invoice.id;
+
+    expect(await sendInvoice(userId, invoiceId)).toEqual({ ok: true });
+    expect(await readStatus(invoiceId)).toBe("sent");
+
+    expect(await voidInvoice(userId, invoiceId)).toEqual({ ok: true });
+    expect(await readStatus(invoiceId)).toBe("void");
+
+    // `void` is terminal — a second void is an invalid transition.
+    expect(await voidInvoice(userId, invoiceId)).toEqual({
+      ok: false,
+      reason: "invalid_transition",
+    });
+    expect(await readStatus(invoiceId)).toBe("void");
+  });
+
+  it("rejects a send from another user and changes nothing", async () => {
+    const owner = await newUser();
+    const intruder = await newUser();
+    const client = await newClient(owner);
+    const created = await createDraftInvoice(owner, invoiceInput(client.id));
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    expect(await sendInvoice(intruder, created.invoice.id)).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+    expect(await readStatus(created.invoice.id)).toBe("draft");
+  });
+
+  it("rejects invalid transitions on a paid invoice and changes nothing in the row", async () => {
+    const userId = await newUser();
+    const seeded = await seedInvoice(userId, "paid", "2030-01-31");
+
+    const db = getDb();
+    const [before] = await db
+      .select()
+      .from(invoicesTable)
+      .where(eq(invoicesTable.id, seeded.id))
+      .limit(1);
+
+    expect(await sendInvoice(userId, seeded.id)).toEqual({
+      ok: false,
+      reason: "invalid_transition",
+    });
+    expect(await voidInvoice(userId, seeded.id)).toEqual({
+      ok: false,
+      reason: "invalid_transition",
+    });
+
+    const [after] = await db
+      .select()
+      .from(invoicesTable)
+      .where(eq(invoicesTable.id, seeded.id))
+      .limit(1);
+    expect(after).toEqual(before);
+  });
+
+  it("rejects a transition whose row flips between the read and the CAS update", async () => {
+    const userId = await newUser();
+    const seeded = await seedInvoice(userId, "draft", "2030-01-31");
+
+    // A second connection holds the row lock and flips the row to
+    // `void` while sendInvoice sits between its read (`draft`) and its
+    // compare-and-swap UPDATE. Whatever the interleaving — the read sees
+    // `void`, or the CAS matches 0 rows after the commit — the transition
+    // rejects instead of overwriting the concurrent change.
+    const conn = new Client({ connectionString: process.env.DATABASE_URL });
+    await conn.connect();
+    try {
+      await conn.query("BEGIN");
+      await conn.query("SELECT id FROM invoices WHERE id = $1 FOR UPDATE", [
+        seeded.id,
+      ]);
+      const pending = sendInvoice(userId, seeded.id);
+      await conn.query("UPDATE invoices SET status = 'void' WHERE id = $1", [
+        seeded.id,
+      ]);
+      await conn.query("COMMIT");
+
+      expect(await pending).toEqual({
+        ok: false,
+        reason: "invalid_transition",
+      });
+    } finally {
+      await conn.end();
+    }
+
+    expect(await readStatus(seeded.id)).toBe("void");
+  });
+
+  it("markPaidByToken settles sent and overdue invoices by public token", async () => {
+    const userId = await newUser();
+    const sent = await seedInvoice(userId, "sent", "2030-01-31");
+    const overdue = await seedInvoice(userId, "overdue", "2020-01-31");
+
+    expect(await markPaidByToken(sent.publicToken)).toEqual({ ok: true });
+    expect(await markPaidByToken(overdue.publicToken)).toEqual({ ok: true });
+
+    expect(await readStatus(sent.id)).toBe("paid");
+    expect(await readStatus(overdue.id)).toBe("paid");
+
+    const db = getDb();
+    for (const id of [sent.id, overdue.id]) {
+      const [row] = await db
+        .select({ paidAt: invoicesTable.paidAt })
+        .from(invoicesTable)
+        .where(eq(invoicesTable.id, id))
+        .limit(1);
+      expect(row.paidAt).not.toBeNull();
+    }
+  });
+
+  it("markPaidByToken rejects a draft and an unknown token, changing nothing", async () => {
+    const userId = await newUser();
+    const draft = await seedInvoice(userId, "draft", "2030-01-31");
+
+    // Only the webhook transitions to `paid` — a draft is not payable.
+    expect(await markPaidByToken(draft.publicToken)).toEqual({
+      ok: false,
+      reason: "invalid_transition",
+    });
+    expect(await markPaidByToken(randomUUID())).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+
+    expect(await readStatus(draft.id)).toBe("draft");
+
+    const db = getDb();
+    const [row] = await db
+      .select({ paidAt: invoicesTable.paidAt })
+      .from(invoicesTable)
+      .where(eq(invoicesTable.id, draft.id))
+      .limit(1);
+    expect(row.paidAt).toBeNull();
+  });
+
+  it("markAllOverdue flips only sent invoices past due_date", async () => {
+    const userId = await newUser();
+    const pastSent = await seedInvoice(userId, "sent", "2020-01-01");
+    const futureSent = await seedInvoice(userId, "sent", "2030-12-31");
+    const pastDraft = await seedInvoice(userId, "draft", "2020-01-01");
+
+    const { flipped } = await markAllOverdue();
+    expect(flipped).toBeGreaterThanOrEqual(1);
+
+    expect(await readStatus(pastSent.id)).toBe("overdue");
+    // A future due date protects the row; drafts are never touched.
+    expect(await readStatus(futureSent.id)).toBe("sent");
+    expect(await readStatus(pastDraft.id)).toBe("draft");
   });
 });
 

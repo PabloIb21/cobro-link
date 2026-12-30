@@ -54,4 +54,12 @@ describe("signUpSchema", () => {
       signUpSchema.safeParse({ ...valid, password: "é".repeat(72) }).success,
     ).toBe(false);
   });
+
+  it("accepts a passphrase of exactly 72 bytes (the boundary value itself)", () => {
+    // 36 two-byte characters = 72 bytes: the acceptance side of the
+    // byte boundary — bcrypt uses the whole input, nothing is truncated.
+    expect(
+      signUpSchema.safeParse({ ...valid, password: "é".repeat(36) }).success,
+    ).toBe(true);
+  });
 });

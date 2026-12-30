@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { and, count, desc, eq, like } from "drizzle-orm";
+import { and, count, desc, eq, like, lt } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { clients, invoiceItems, invoices, type InvoiceStatus } from "@/db/schema";
+import { canInvoiceTransition } from "@/lib/invoice-state";
 import { computeTotals } from "@/lib/money";
 import type { InvoiceInput } from "@/lib/validation/invoices";
 
@@ -173,4 +174,135 @@ export async function createDraftInvoice(
 
   // Unreachable: every loop path returns or throws.
   return { ok: false, reason: "number_conflict" };
+}
+
+/** Result of any status transition attempt — rejection is a value. */
+export type InvoiceTransitionResult =
+  | { ok: true }
+  | { ok: false; reason: "not_found" | "invalid_transition" };
+
+/** Owner-drivable targets: `sent` (send) and `void` (void). */
+type OwnerTarget = Extract<InvoiceStatus, "sent" | "void">;
+
+/** Reads a status without leaking rows the user does not own. */
+async function ownedInvoiceStatus(
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  invoiceId: string,
+): Promise<InvoiceStatus | undefined> {
+  const [row] = await db
+    .select({ status: invoices.status })
+    .from(invoices)
+    .where(and(eq(invoices.id, invoiceId), eq(invoices.userId, userId)))
+    .limit(1);
+  return row?.status;
+}
+
+/**
+ * Shared engine for the owner-driven transitions: ownership-scoped read,
+ * machine check against the pure table, then a compare-and-swap UPDATE
+ * on the status that was read — a concurrent change matches 0 rows and
+ * rejects instead of overwriting.
+ */
+async function transitionOwnedInvoice(
+  userId: string,
+  invoiceId: string,
+  target: OwnerTarget,
+): Promise<InvoiceTransitionResult> {
+  const db = getDb();
+
+  const current = await ownedInvoiceStatus(db, userId, invoiceId);
+  if (current === undefined) return { ok: false, reason: "not_found" };
+  if (!canInvoiceTransition(current, target)) {
+    return { ok: false, reason: "invalid_transition" };
+  }
+
+  const [updated] = await db
+    .update(invoices)
+    .set({ status: target, updatedAt: new Date() })
+    .where(
+      and(
+        eq(invoices.id, invoiceId),
+        eq(invoices.userId, userId),
+        eq(invoices.status, current),
+      ),
+    )
+    .returning({ id: invoices.id });
+
+  return updated ? { ok: true } : { ok: false, reason: "invalid_transition" };
+}
+
+/** Owner action: draft → sent (the quote becomes an invoice). */
+export async function sendInvoice(
+  userId: string,
+  invoiceId: string,
+): Promise<InvoiceTransitionResult> {
+  return transitionOwnedInvoice(userId, invoiceId, "sent");
+}
+
+/** Owner action: draft/sent/overdue → void. Terminal from `void`. */
+export async function voidInvoice(
+  userId: string,
+  invoiceId: string,
+): Promise<InvoiceTransitionResult> {
+  return transitionOwnedInvoice(userId, invoiceId, "void");
+}
+
+/**
+ * Webhook-only entry (T5): settles an invoice by its public payment
+ * token — no userId, because the public pay page must never learn
+ * ownership. `paid` is reachable only from `sent`/`overdue`, and
+ * `paidAt` lands with the transition.
+ */
+export async function markPaidByToken(
+  publicToken: string,
+): Promise<InvoiceTransitionResult> {
+  const db = getDb();
+
+  const [row] = await db
+    .select({ id: invoices.id, status: invoices.status })
+    .from(invoices)
+    .where(eq(invoices.publicToken, publicToken))
+    .limit(1);
+
+  if (!row) return { ok: false, reason: "not_found" };
+  if (!canInvoiceTransition(row.status, "paid")) {
+    return { ok: false, reason: "invalid_transition" };
+  }
+
+  const [updated] = await db
+    .update(invoices)
+    .set({ status: "paid", paidAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(invoices.id, row.id), eq(invoices.status, row.status)))
+    .returning({ id: invoices.id });
+
+  return updated ? { ok: true } : { ok: false, reason: "invalid_transition" };
+}
+
+/**
+ * Cron-wide entry (T6): flips every `sent` invoice whose due date has
+ * passed to `overdue` — one compare-and-swap per row, so a row that
+ * changed since the read (e.g. paid by the webhook) is skipped, never
+ * overwritten.
+ */
+export async function markAllOverdue(): Promise<{ flipped: number }> {
+  const db = getDb();
+  const today = todayUtc();
+
+  const rows = await db
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(invoices.status, "sent"), lt(invoices.dueDate, today)));
+
+  let flipped = 0;
+  for (const row of rows) {
+    const [updated] = await db
+      .update(invoices)
+      .set({ status: "overdue", updatedAt: new Date() })
+      .where(and(eq(invoices.id, row.id), eq(invoices.status, "sent")))
+      .returning({ id: invoices.id });
+    if (updated) flipped += 1;
+  }
+
+  return { flipped };
 }

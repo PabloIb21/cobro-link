@@ -2,10 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { requireUser } from "@/lib/dal";
-import { createDraftInvoice } from "@/lib/invoices";
+import {
+  createDraftInvoice,
+  sendInvoice,
+  voidInvoice,
+} from "@/lib/invoices";
 import { invoiceInputSchema } from "@/lib/validation/invoices";
+
+const invoiceIdSchema = z.uuid();
 
 /** "12.50" → 1250 cents. NaN marks unparsable input for the schema. */
 function toCents(raw: string): number {
@@ -62,4 +69,41 @@ export async function createQuoteAction(formData: FormData): Promise<void> {
 
   revalidatePath("/invoices");
   redirect("/invoices");
+}
+
+/**
+ * Owner-driven state transitions (odd/tasks/cobro-link-mvp.md). The
+ * domain owns the machine; these actions only authenticate, forward
+ * the invoiceId and surface failures as /invoices?error={code} — the
+ * same closed-set redirect pattern as createQuoteAction.
+ */
+async function runInvoiceTransition(
+  transition: (userId: string, invoiceId: string) => Promise<{
+    ok: boolean;
+    reason?: "not_found" | "invalid_transition";
+  }>,
+  formData: FormData,
+): Promise<void> {
+  const user = await requireUser();
+
+  const invoiceId = String(formData.get("invoiceId") ?? "");
+  if (!invoiceIdSchema.safeParse(invoiceId).success) {
+    redirect("/invoices?error=not_found");
+  }
+
+  const result = await transition(user.id, invoiceId);
+  if (!result.ok) {
+    // Reasons are a closed set: not_found | invalid_transition.
+    redirect(`/invoices?error=${result.reason}`);
+  }
+
+  revalidatePath("/invoices");
+}
+
+export async function sendInvoiceAction(formData: FormData): Promise<void> {
+  await runInvoiceTransition(sendInvoice, formData);
+}
+
+export async function voidInvoiceAction(formData: FormData): Promise<void> {
+  await runInvoiceTransition(voidInvoice, formData);
 }

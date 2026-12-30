@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { sendInvoiceAction, voidInvoiceAction } from "./actions";
 import type { InvoiceStatus } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
+import { OWNER_TARGETS } from "@/lib/invoice-state";
 import { listInvoices } from "@/lib/invoices";
 import { formatMoney } from "@/lib/money";
 
@@ -23,20 +25,34 @@ const STATUS_STYLES: Record<InvoiceStatus, string> = {
   void: "border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400",
 };
 
+const ERROR_MESSAGES: Record<string, string> = {
+  not_found: "That invoice no longer exists or belongs to another account.",
+  invalid_transition:
+    "That change is not allowed from the invoice's current status — refresh and try again.",
+};
+
 /**
  * Cache Components contract (see src/lib/dal.ts): the shell stays
  * session-free; the guarded, data-bound content is behind <Suspense>.
  */
-export default function InvoicesPage() {
+export default function InvoicesPage({
+  searchParams,
+}: PageProps<"/invoices">) {
   return (
     <Suspense fallback={null}>
-      <InvoicesContent />
+      <InvoicesContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function InvoicesContent() {
+async function InvoicesContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const user = await requireUser();
+  const { error: rawError } = await searchParams;
+  const error = Array.isArray(rawError) ? rawError[0] : rawError;
   const rows = await listInvoices(user.id);
 
   return (
@@ -53,9 +69,19 @@ async function InvoicesContent() {
         </Link>
       </div>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        A quote is a draft invoice — sending it turns it into an invoice
-        (status transitions land in T4).
+        A quote is a draft invoice — sending it turns it into an invoice.
+        Only the payment webhook marks an invoice paid; voiding is an
+        owner action.
       </p>
+
+      {error && ERROR_MESSAGES[error] && (
+        <p
+          role="alert"
+          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
+        >
+          {ERROR_MESSAGES[error]}
+        </p>
+      )}
 
       {rows.length === 0 ? (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -78,6 +104,7 @@ async function InvoicesContent() {
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                <TransitionActions invoiceId={invoice.id} status={invoice.status} />
                 <span
                   className={`rounded-full border px-2.5 py-0.5 text-xs ${STATUS_STYLES[invoice.status]}`}
                 >
@@ -92,5 +119,47 @@ async function InvoicesContent() {
         </ul>
       )}
     </section>
+  );
+}
+
+/**
+ * Owner-allowed transitions per the machine's OWNER_TARGETS — Send on a
+ * draft, Void on draft/sent/overdue. Terminal rows render no actions;
+ * the domain re-checks every transition server-side.
+ */
+function TransitionActions({
+  invoiceId,
+  status,
+}: {
+  invoiceId: string;
+  status: InvoiceStatus;
+}) {
+  const targets = OWNER_TARGETS[status];
+
+  return (
+    <div className="flex items-center gap-2">
+      {targets.includes("sent") && (
+        <form action={sendInvoiceAction}>
+          <input type="hidden" name="invoiceId" value={invoiceId} />
+          <button
+            type="submit"
+            className="rounded-md bg-sky-600 px-3 py-1.5 text-sm font-medium text-white"
+          >
+            Send
+          </button>
+        </form>
+      )}
+      {targets.includes("void") && (
+        <form action={voidInvoiceAction}>
+          <input type="hidden" name="invoiceId" value={invoiceId} />
+          <button
+            type="submit"
+            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+          >
+            Void
+          </button>
+        </form>
+      )}
+    </div>
   );
 }
