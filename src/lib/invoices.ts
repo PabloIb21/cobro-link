@@ -55,6 +55,7 @@ export type InvoiceListItem = {
   issueDate: string;
   dueDate: string;
   totalCents: number;
+  publicToken: string;
 };
 
 export async function listInvoices(
@@ -70,6 +71,7 @@ export async function listInvoices(
       issueDate: invoices.issueDate,
       dueDate: invoices.dueDate,
       totalCents: invoices.totalCents,
+      publicToken: invoices.publicToken,
     })
     .from(invoices)
     .innerJoin(clients, eq(invoices.clientId, clients.id))

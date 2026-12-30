@@ -38,6 +38,15 @@ jobs:
       - name: Install
         run: npm ci
 
+      # R1-nextauth-beta-channel (odd log L7): surface audit findings in
+      # production dependencies without blocking CI. next-auth is
+      # deliberately pinned to the exact beta — see README "Known
+      # follow-ups" — so a finding there must be a visible signal, not
+      # a red build that gets ignored.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+        continue-on-error: true
+
       - name: Generate route types
         run: npx next typegen
 
@@ -55,3 +64,51 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: verify
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cobro
+          POSTGRES_PASSWORD: cobro
+          POSTGRES_DB: cobro_link
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cobro -d cobro_link"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://cobro:cobro@localhost:5432/cobro_link
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Chromium only — keeps the browser download minimal; the specs
+      # run single-worker against the shared service database.
+      - name: Install Chromium for Playwright
+        run: npx playwright install chromium --with-deps
+
+      - name: Apply migrations
+        run: npx drizzle-kit migrate
+
+      # AUTH_SECRET is generated per run — a test-scoped value, never
+      # a credential (the config passes it through to the dev server).
+      - name: End-to-end tests
+        run: npm run test:e2e
+        env:
+          AUTH_SECRET: e2e-ci-secret-${{ github.run_id }}

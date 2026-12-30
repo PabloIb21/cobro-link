@@ -104,6 +104,14 @@ async function InvoicesContent({
                 </p>
               </div>
               <div className="flex items-center gap-3">
+                {(invoice.status === "sent" || invoice.status === "overdue") && (
+                  <Link
+                    href={`/pay/${invoice.publicToken}`}
+                    className="text-sm text-sky-700 underline underline-offset-2 dark:text-sky-400"
+                  >
+                    Pay link ↗
+                  </Link>
+                )}
                 <TransitionActions invoiceId={invoice.id} status={invoice.status} />
                 <span
                   className={`rounded-full border px-2.5 py-0.5 text-xs ${STATUS_STYLES[invoice.status]}`}
