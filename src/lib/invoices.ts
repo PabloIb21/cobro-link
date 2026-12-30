@@ -292,6 +292,7 @@ export type PublicInvoice = {
   issueDate: string;
   dueDate: string;
   subtotalCents: number;
+  taxRateBp: number;
   taxCents: number;
   totalCents: number;
   currency: string;
@@ -316,6 +317,7 @@ export async function getPublicInvoiceByToken(
       issueDate: invoices.issueDate,
       dueDate: invoices.dueDate,
       subtotalCents: invoices.subtotalCents,
+      taxRateBp: invoices.taxRateBp,
       taxCents: invoices.taxCents,
       totalCents: invoices.totalCents,
       currency: invoices.currency,

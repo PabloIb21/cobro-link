@@ -13,7 +13,15 @@ const NOTICES: Record<string, string> = {
     "Payments are not configured on this deployment yet. Please try again later.",
   unavailable:
     "This invoice cannot be paid right now — refresh to see its current state.",
+  payment_failed:
+    "We could not reach the payment provider. Please try again.",
 };
+
+/** Own-property lookup only: inherited keys must never reach JSX. */
+function noticeFor(code: string | undefined): string | undefined {
+  if (!code || !Object.hasOwn(NOTICES, code)) return undefined;
+  return NOTICES[code];
+}
 
 function firstValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -50,8 +58,7 @@ async function PayContent({
 
   const status = firstValue(query.status);
   const error = firstValue(query.error);
-  const notice =
-    (status && NOTICES[status]) ?? (error ? NOTICES[error] : undefined);
+  const notice = noticeFor(status) ?? noticeFor(error);
 
   const invoice = await getPublicInvoiceByToken(token);
 

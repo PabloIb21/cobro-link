@@ -11,7 +11,7 @@ import {
 } from "@/db/schema";
 import { createClient } from "@/lib/clients";
 import { createDraftInvoice } from "@/lib/invoices";
-import { processCheckoutCompleted } from "@/lib/payments";
+import { insertPendingPayment, processCheckoutCompleted } from "@/lib/payments";
 import { createUser } from "@/lib/users";
 
 const PASSWORD = "x".repeat(12);
@@ -101,6 +101,41 @@ afterAll(async () => {
 // Integration tests — require DATABASE_URL (CI provisions Postgres 17).
 // processCheckoutCompleted is pure + DB: no Stripe API is ever called.
 describe.skipIf(!process.env.DATABASE_URL)("payments domain", () => {
+  it("completes a payment the pay action reserved as pending (the production path)", async () => {
+    const invoice = await seedInvoice("sent");
+    const sessionId = `cs_test_${randomUUID()}`;
+
+    // payAction reserves the row before redirecting to Stripe.
+    await insertPendingPayment({
+      invoiceId: invoice.id,
+      stripeSessionId: sessionId,
+      amountCents: TOTAL_CENTS,
+    });
+
+    // The webhook delivery must COMPLETE the reservation, not no-op it.
+    expect(
+      await processCheckoutCompleted({
+        id: sessionId,
+        invoiceToken: invoice.publicToken,
+        amountCents: TOTAL_CENTS,
+      }),
+    ).toEqual({ ok: true, settled: true });
+
+    const db = getDb();
+    const [row] = await db
+      .select()
+      .from(paymentsTable)
+      .where(eq(paymentsTable.stripeSessionId, sessionId));
+
+    expect(row).toMatchObject({
+      invoiceId: invoice.id,
+      amountCents: TOTAL_CENTS,
+      status: "completed",
+    });
+
+    expect((await readInvoice(invoice.id)).status).toBe("paid");
+  });
+
   it("settles a sent invoice exactly once across duplicate webhook deliveries", async () => {
     const invoice = await seedInvoice("sent");
     const payload = {

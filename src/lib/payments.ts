@@ -60,7 +60,18 @@ export async function processCheckoutCompleted(
       amountCents: payload.amountCents,
       status: "completed",
     })
-    .onConflictDoNothing({ target: payments.stripeSessionId });
+    // The pay action reserves this row as `pending` before the redirect;
+    // a completed delivery must COMPLETE that reservation — a plain
+    // DO NOTHING would leave every reserved payment pending forever.
+    // The upsert also persists Stripe's reported amount. A duplicate
+    // delivery re-applies identical values (idempotent).
+    .onConflictDoUpdate({
+      target: payments.stripeSessionId,
+      set: {
+        status: "completed",
+        amountCents: payload.amountCents,
+      },
+    });
 
   const transition = await markPaidByToken(payload.invoiceToken);
 

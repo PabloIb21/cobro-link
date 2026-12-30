@@ -13,6 +13,18 @@ import { getStripe } from "@/lib/stripe";
  * a redirect back to the page with an error code, so the page renders a
  * state instead of the action crashing.
  */
+
+/** redirect() throws a digest error that must pass through catch blocks. */
+function isNextRedirect(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "digest" in error &&
+    typeof (error as { digest?: unknown }).digest === "string" &&
+    (error as { digest: string }).digest.startsWith("NEXT_REDIRECT")
+  );
+}
+
 export async function payAction(formData: FormData): Promise<void> {
   const token = String(formData.get("token") ?? "");
 
@@ -29,34 +41,56 @@ export async function payAction(formData: FormData): Promise<void> {
 
   // Money reaches Stripe as integer cents in the invoice's currency
   // (MXN — src/lib/money.ts); Stripe expects lowercase ISO codes.
-  const session = await stripe.checkout.sessions.create({
-    mode: "payment",
-    line_items: invoice.items.map((item) => ({
-      quantity: item.qty,
+  // Line items are the pre-tax items PLUS an explicit IVA line, so the
+  // charged sum is exactly invoice.totalCents — never the bare subtotal.
+  const lineItems = invoice.items.map((item) => ({
+    quantity: item.qty,
+    price_data: {
+      currency: invoice.currency.toLowerCase(),
+      unit_amount: item.unitPriceCents,
+      product_data: { name: item.description },
+    },
+  }));
+
+  if (invoice.taxCents > 0) {
+    lineItems.push({
+      quantity: 1,
       price_data: {
         currency: invoice.currency.toLowerCase(),
-        unit_amount: item.unitPriceCents,
-        product_data: { name: item.description },
+        unit_amount: invoice.taxCents,
+        product_data: { name: `IVA (${invoice.taxRateBp / 100}%)` },
       },
-    })),
-    metadata: { invoiceToken: token },
-    success_url: `${await requestOrigin()}/pay/${token}?status=success`,
-    cancel_url: `${await requestOrigin()}/pay/${token}?status=cancelled`,
-  });
-
-  if (!session.url) {
-    redirect(`/pay/${token}?error=unavailable`);
+    });
   }
 
-  // Reserve the pending payments row keyed by the session before the
-  // redirect, so a completed webhook always finds its stripe_session_id.
-  await insertPendingPayment({
-    invoiceId: invoice.id,
-    stripeSessionId: session.id,
-    amountCents: invoice.totalCents,
-  });
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: lineItems,
+      metadata: { invoiceToken: token },
+      success_url: `${await requestOrigin()}/pay/${token}?status=success`,
+      cancel_url: `${await requestOrigin()}/pay/${token}?status=cancelled`,
+    });
 
-  redirect(session.url);
+    if (!session.url) {
+      redirect(`/pay/${token}?error=unavailable`);
+    }
+
+    // Reserve the pending payments row keyed by the session before the
+    // redirect, so a completed webhook always finds its stripe_session_id.
+    await insertPendingPayment({
+      invoiceId: invoice.id,
+      stripeSessionId: session.id,
+      amountCents: invoice.totalCents,
+    });
+
+    redirect(session.url);
+  } catch (error) {
+    // A transient Stripe 5xx or a database fault must surface as a
+    // state, never an unhandled exception on a public action.
+    if (isNextRedirect(error)) throw error;
+    redirect(`/pay/${token}?error=payment_failed`);
+  }
 }
 
 /** Absolute origin of this request, for Stripe's return URLs. */
