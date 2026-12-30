@@ -1,0 +1,131 @@
+# cobro-link — MVP
+
+Full-stack portfolio project (3rd): a collections SaaS-lite for Mexican
+freelancers. Chosen to prove end-to-end ownership in TypeScript — auth, a
+relational state machine, money via Stripe (test mode), background jobs,
+tests, CI and deploy — complementing the two AI projects already in the
+portfolio (cfdi-copilot and its MCP layer).
+
+Architecture: **Next.js monolith (App Router)**, picked against market data
+(Dec 2026: Next.js ~602 open roles vs NestJS 145 vs Express 67 on Devgigs;
+NestJS 466 vs Express 316 postings on Katori). Backend rigor stays explicit
+in the repo: Drizzle schema + migrations, idempotent Stripe webhook, Vercel
+Cron jobs, tested invoice state machine, metrics README.
+
+## Specs
+
+S1 (user request, verbatim): «Hola vengo a crear el tercer proyecto del
+portafolio, ya tengo 2 proyectos relacionados a IA quiero que el tercero sea
+para comprobar mis conocimientos como full stack, dame sugerencias de acuerdo
+a lo que busca el mercado.»
+
+S2 (user constraint, verbatim): «Dame opciones de arquitectura y stack y el
+por qué, no quisiera fastify porque no veo que lo pidan en las ofertas,
+prefiero express, nestjs o nextjs»
+
+S3 (user decision): Architecture A selected — Next.js monolith (App Router),
+TypeScript end to end.
+
+S4 (accepted scope): cobro-link MVP as specced in Design below — freelancer
+auth, clients, quote→invoice flow, public payment link, Stripe test-mode
+checkout, idempotent webhook, overdue reminders via cron, metrics dashboard,
+tests + CI + Vercel deploy.
+
+S5 (user requirement, verbatim): «Ok y quiero que se codifique siguiendo la
+documentación más actualizada de cada tecnología, principios SOLID,
+arquitectura indicada para nuestro caso de uso» — applies to all tasks T1–T8.
+
+## Design
+
+### Product flow
+
+Freelancer signs up → adds a client → creates a quote with line items →
+converts it to an invoice (`draft`) → sends the public payment link (`sent`) →
+client pays on the public page via Stripe test checkout → webhook marks the
+invoice `paid` → cron flags overdue invoices (`due_date` passed) and queues a
+reminder → dashboard shows collected vs pending and days-to-payment.
+
+### Invoice state machine (server-side enforced)
+
+```
+draft ──send──▶ sent ──webhook: paid──▶ paid
+                 │
+                 ├──cron: due_date < now──▶ overdue ──webhook──▶ paid
+                 └──owner──▶ void          └──owner──▶ void
+draft ──owner──▶ void
+```
+
+Only the webhook transitions to `paid`; only the owner transitions to `void`;
+`paid` and `void` are terminal. Invalid transitions return 422 and change
+nothing.
+
+### Schema (Drizzle + Postgres, Neon)
+
+- `users` — id, email (unique), password_hash, name, created_at
+- `clients` — id, user_id FK, name, email, rfc (nullable), created_at
+- `invoices` — id, user_id FK, client_id FK, number (unique per user),
+  status (`draft|sent|paid|overdue|void`), issue_date, due_date,
+  subtotal, tax_rate, tax_amount, total, currency (MXN default),
+  public_token (unique, for the pay link), paid_at (nullable), timestamps
+- `invoice_items` — id, invoice_id FK, description, qty, unit_price, position
+- `payments` — id, invoice_id FK, stripe_session_id (unique → idempotency),
+  amount, status, created_at
+- `reminders` — id, invoice_id FK, sent_at, channel (stub `log` in MVP)
+
+### Stack
+
+Next.js (App Router) + TypeScript · Drizzle ORM + Postgres (Neon) ·
+Auth.js (credentials, email/password) · Stripe checkout (test mode) +
+webhook · Vercel Cron (hourly) · Vitest (unit + integration) + Playwright
+(E2E) · GitHub Actions CI · Vercel deploy.
+
+### MVP assumptions (flag: veto now, cheap to change)
+
+1. Currency: MXN only, single tax rate per invoice (16% default, editable).
+2. Reminders: `log`-channel stub behind a `Notifier` interface — no email
+   provider in MVP. Swappable for Resend later.
+3. UI language: English first (recruiters read it; portfolio is EN/ES).
+4. Invoice number: `INV-{year}-{seq}` per user.
+5. No PDF, no CFDI/SAT XML generation, no multi-tenant teams, no live
+   Stripe keys, no subscriptions.
+
+### Metrics for the README ("measured, not claimed")
+
+Days-to-payment p50 · invalid transitions rejected (unit-tested count) ·
+webhook idempotency (duplicate event test) · E2E happy path green ·
+mutation/transition coverage of the state machine.
+
+## Tasks
+
+| ID | Task | Specs | Route | Commit |
+|----|------|-------|-------|--------|
+| T1 | Scaffold Next.js + Drizzle + migrations + CI skeleton | S3, S4 | inline | — |
+| T2 | Auth (Auth.js credentials, protected /app) | S4 | inline | — |
+| T3 | Clients CRUD + quote/invoice creation with line items + money math | S4 | inline | — |
+| T4 | Invoice state machine + tests (invalid transitions rejected) | S4 | inline | — |
+| T5 | Public pay page + Stripe checkout + idempotent webhook → paid | S4 | inline | — |
+| T6 | Cron: overdue flag + reminder stub (Notifier interface) | S4 | inline | — |
+| T7 | Dashboard metrics + chart | S4 | inline | — |
+| T8 | Playwright E2E happy path + README with metrics + Vercel deploy | S4 | inline | — |
+
+Slices ≈ 400 authored lines, one commit each, feature branch from main.
+
+## Log
+
+L1 (user, verbatim): «Hola vengo a crear el tercer proyecto del portafolio,
+ya tengo 2 proyectos relacionados a IA quiero que el tercero sea para
+comprobar mis conocimientos como full stack, dame sugerencias de acuerdo a
+lo que busca el mercado.»
+
+L2 (user, verbatim): «Dame opciones de arquitectura y stack y el por qué, no
+quisiera fastify porque no veo que lo pidan en las ofertas, prefiero
+express, nestjs o nextjs»
+
+L3: Architecture A (Next.js monolith) selected by user over B (Next.js +
+NestJS) and C (Next.js + Express). Market data cited in header.
+
+L4: User chose spec-first: spec documented and validated before any code.
+
+L5 (user, verbatim): «Ok y quiero que se codifique siguiendo la
+documentación más actualizada de cada tecnología, principios SOLID,
+arquitectura indicada para nuestro caso de uso» — recorded as S5.
