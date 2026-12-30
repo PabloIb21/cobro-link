@@ -20,6 +20,10 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   reporter: [["list"]],
+  // Explicit single-browser project: the E2E environment (local and
+  // CI) installs Chromium only, so the browser under test is pinned by
+  // config — never by Playwright's implicit defaults.
+  projects: [{ name: "chromium" }],
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",

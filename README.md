@@ -96,10 +96,9 @@ Honest list of what the MVP deliberately defers:
 - **`x-forwarded-for` trust is deployment-dependent** — the rate
   limiter reads the first hop; on platforms that append rather than
   overwrite the header, clients can spoof it.
-- **The payment link is not exposed in the authenticated UI** — the
-  invoices list shows number/status/total but never the `/pay/<token>`
-  URL, so a sent invoice's link is only reachable by constructing it
-  (found by the T8 E2E seeding run; pinned in `e2e/pay-page.spec.ts`).
+- **The payment link is exposed on sent/overdue rows of the invoices
+  list** ("Pay link ↗", closes the gap the T8 E2E seeding run found);
+  a copy-to-clipboard affordance for sharing it is still future work.
 - **`next-auth` is pinned to the exact `5.0.0-beta.32`** — the beta
   channel can move under a caret; the pin is deliberate and surfaced
   by the non-blocking audit step in CI rather than ignored.
