@@ -347,9 +347,12 @@ export async function getPublicInvoiceByToken(
  * Cron-wide entry (T6): flips every `sent` invoice whose due date has
  * passed to `overdue` — one compare-and-swap per row, so a row that
  * changed since the read (e.g. paid by the webhook) is skipped, never
- * overwritten.
+ * overwritten. Returns the ids it flipped, so the caller
+ * (src/lib/reminders.ts) can remind exactly the newly overdue invoices:
+ * an already-overdue row is never re-flipped, so it is never reminded
+ * twice.
  */
-export async function markAllOverdue(): Promise<{ flipped: number }> {
+export async function markAllOverdue(): Promise<{ flipped: string[] }> {
   const db = getDb();
   const today = todayUtc();
 
@@ -358,14 +361,14 @@ export async function markAllOverdue(): Promise<{ flipped: number }> {
     .from(invoices)
     .where(and(eq(invoices.status, "sent"), lt(invoices.dueDate, today)));
 
-  let flipped = 0;
+  const flipped: string[] = [];
   for (const row of rows) {
     const [updated] = await db
       .update(invoices)
       .set({ status: "overdue", updatedAt: new Date() })
       .where(and(eq(invoices.id, row.id), eq(invoices.status, "sent")))
       .returning({ id: invoices.id });
-    if (updated) flipped += 1;
+    if (updated) flipped.push(updated.id);
   }
 
   return { flipped };

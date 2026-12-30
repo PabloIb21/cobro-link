@@ -27,6 +27,28 @@ const PASSWORD = "x".repeat(12);
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** Must stay identical to SWEEP_LOCK_KEY in reminders.test.ts. */
+const SWEEP_LOCK_KEY = 626626;
+
+/**
+ * markAllOverdue is cron-wide: it flips every `sent` invoice past due.
+ * reminders.test.ts sweeps the same table from a parallel test file, so
+ * the sweep tests here (and every sweep there) hold this session
+ * advisory lock — the two files can never flip each other's fixtures
+ * between a seed and its sweep.
+ */
+async function withSweepLock<T>(fn: () => Promise<T>): Promise<T> {
+  const conn = new Client({ connectionString: process.env.DATABASE_URL });
+  await conn.connect();
+  try {
+    await conn.query("SELECT pg_advisory_lock($1)", [SWEEP_LOCK_KEY]);
+    return await fn();
+  } finally {
+    await conn.query("SELECT pg_advisory_unlock($1)", [SWEEP_LOCK_KEY]);
+    await conn.end();
+  }
+}
+
 const createdEmails: string[] = [];
 
 function uniqueEmail(): string {
@@ -406,19 +428,23 @@ describe.skipIf(!process.env.DATABASE_URL)("invoices domain", () => {
     expect(row.paidAt).toBeNull();
   });
 
-  it("markAllOverdue flips only sent invoices past due_date", async () => {
-    const userId = await newUser();
-    const pastSent = await seedInvoice(userId, "sent", "2020-01-01");
-    const futureSent = await seedInvoice(userId, "sent", "2030-12-31");
-    const pastDraft = await seedInvoice(userId, "draft", "2020-01-01");
+  it("markAllOverdue flips only sent invoices past due_date, returning the ids it flipped", async () => {
+    await withSweepLock(async () => {
+      const userId = await newUser();
+      const pastSent = await seedInvoice(userId, "sent", "2020-01-01");
+      const futureSent = await seedInvoice(userId, "sent", "2030-12-31");
+      const pastDraft = await seedInvoice(userId, "draft", "2020-01-01");
 
-    const { flipped } = await markAllOverdue();
-    expect(flipped).toBeGreaterThanOrEqual(1);
+      const { flipped } = await markAllOverdue();
+      expect(flipped).toContain(pastSent.id);
+      // A future due date protects the row; drafts are never touched.
+      expect(flipped).not.toContain(futureSent.id);
+      expect(flipped).not.toContain(pastDraft.id);
 
-    expect(await readStatus(pastSent.id)).toBe("overdue");
-    // A future due date protects the row; drafts are never touched.
-    expect(await readStatus(futureSent.id)).toBe("sent");
-    expect(await readStatus(pastDraft.id)).toBe("draft");
+      expect(await readStatus(pastSent.id)).toBe("overdue");
+      expect(await readStatus(futureSent.id)).toBe("sent");
+      expect(await readStatus(pastDraft.id)).toBe("draft");
+    });
   });
 
   it("getPublicInvoiceByToken returns items and totals for a valid token", async () => {

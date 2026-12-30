@@ -28,13 +28,26 @@ production points the same var at Neon.
 | `AUTH_SECRET` | production | Auth.js session signing secret — generate one with `openssl rand -base64 32` and set it in your Vercel project. |
 | `STRIPE_SECRET_KEY` | to accept payments | Stripe **test-mode** secret API key — Stripe Dashboard → Developers → API keys. Test-mode keys carry the `sk_test_` prefix; live keys are out of MVP scope. |
 | `STRIPE_WEBHOOK_SECRET` | to settle payments | Signing secret for the `checkout.session.completed` webhook — Stripe Dashboard → Developers → Webhooks (endpoint `/api/stripe/webhook`), or `stripe listen --forward-to localhost:3000/api/stripe/webhook` for local end-to-end runs. Test-mode secrets carry the `whsec_` prefix. |
+| `CRON_SECRET` | for the overdue sweep | Shared secret Vercel Cron sends as `Authorization: Bearer …` when it calls `/api/cron/overdue` — generate one with `openssl rand -base64 32` and set it in your Vercel project. The endpoint fails closed (503) while the variable is unset, so it never runs unauthenticated. |
 
 Keys live only in the environment — `.env` locally, Vercel project
 settings in production — never in code. The suite, typecheck, lint and
 build all pass with **no** Stripe keys set: without them the pay page
 renders a neutral "payments are not configured" state instead of
-creating a checkout session. Vercel Cron configuration arrives with T6
-(overdue reminders).
+creating a checkout session. The same holds for `CRON_SECRET`: without
+it the cron endpoint answers 503 instead of running the sweep.
+
+## Overdue reminders (cron)
+
+A Vercel Cron job (`vercel.json`) calls `GET /api/cron/overdue` daily
+at 06:00 UTC. The sweep flags every sent invoice whose due date has
+passed as `overdue` and records a reminder for each newly overdue
+invoice. Reminders are a **log-channel stub** in the MVP: delivery is a
+row in the `reminders` table, behind a `Notifier` interface
+(`src/lib/notifier.ts`) — swapping in an email provider (Resend) later
+means adding one implementation, with no change to the sweep. The flip
+is a compare-and-swap per row, so an invoice is never reminded twice,
+no matter how often the job runs.
 
 ## Scripts
 
