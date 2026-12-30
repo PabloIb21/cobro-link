@@ -18,6 +18,10 @@ function uniqueEmail(): string {
 }
 
 afterAll(async () => {
+  // File-scope hooks run even when the suite below is skipped — never
+  // require the DB here (review finding R3-dbless-test-hook-failure).
+  if (!process.env.DATABASE_URL) return;
+
   const db = getDb();
   for (const email of createdEmails) {
     await db.delete(users).where(eq(users.email, email));
