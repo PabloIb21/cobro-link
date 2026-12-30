@@ -46,4 +46,12 @@ describe("signUpSchema", () => {
       false,
     );
   });
+
+  it("rejects a passphrase whose byte length exceeds bcrypt's 72-byte input (S4 boundary)", () => {
+    // 72 two-byte characters = 144 bytes; the limit must count bytes,
+    // not UTF-16 code units.
+    expect(
+      signUpSchema.safeParse({ ...valid, password: "é".repeat(72) }).success,
+    ).toBe(false);
+  });
 });
