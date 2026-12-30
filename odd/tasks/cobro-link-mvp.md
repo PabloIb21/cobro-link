@@ -129,3 +129,12 @@ L4: User chose spec-first: spec documented and validated before any code.
 L5 (user, verbatim): «Ok y quiero que se codifique siguiendo la
 documentación más actualizada de cada tecnología, principios SOLID,
 arquitectura indicada para nuestro caso de uso» — recorded as S5.
+
+L6: Independent verifier (gentle-ai-verify) returned PASS over 8f2d310 with
+two advisories, both fixed in commit b020418 (test-first):
+(1) signUpSchema max(72) counted UTF-16 code units, not bytes — replaced
+with a Buffer.byteLength refine + boundary test (72 two-byte chars);
+(2) CI typecheck ran without `next typegen`, breaking pristine checkouts
+(LayoutProps global types) — typegen step added before typecheck.
+Native review escalated (item 2) is blocked on the user's model routing
+config (review-risk / review-reliability keys).
