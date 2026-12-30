@@ -102,7 +102,8 @@ mutation/transition coverage of the state machine.
 | T1 | Scaffold Next.js + Drizzle + migrations + CI skeleton | S3, S4 | inline | 38e6549 |
 | T2 | Auth (Auth.js credentials, protected /app) | S4, S5 | inline | 8f2d310 |
 | T3 | Clients CRUD + quote/invoice creation with line items + money math | S4, S5 | worker | 5e77b7d |
-| T4 | Invoice state machine + tests (invalid transitions rejected) + 72-byte acceptance case | S4, S5 | worker | — |
+| T4 | Invoice state machine + tests (invalid transitions rejected) + 72-byte acceptance case | S4, S5 | worker | 73dade3 |
+| T5 | Public pay link + Stripe checkout + idempotent webhook + credential throttling | S4, S5 | worker | — |
 | T5 | Public pay page + Stripe checkout + idempotent webhook → paid | S4 | inline | — |
 | T6 | Cron: overdue flag + reminder stub (Notifier interface) | S4 | inline | — |
 | T7 | Dashboard metrics + chart | S4 | inline | — |
