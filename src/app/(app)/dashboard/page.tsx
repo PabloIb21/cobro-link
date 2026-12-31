@@ -83,7 +83,7 @@ async function DashboardContent() {
               ? undefined
               : `${metrics.daysToPaymentMedian} days`
           }
-          hint="From issue to payment (p50)"
+          hint="From issue to payment"
           emptyHint="First payment will show it here"
         />
       </div>
