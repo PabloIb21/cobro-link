@@ -1,72 +1,78 @@
 import { describe, expect, it } from "vitest";
 
-// Deliberately imported before src/lib/money.ts exists (test-first):
-// every case below must fail until computeTotals is implemented.
 import { computeTotals, DEFAULT_TAX_RATE_BP } from "@/lib/money";
 import { invoiceInputSchema } from "@/lib/validation/invoices";
 
-describe("computeTotals", () => {
-  it("computes a single-item subtotal from the unit price", () => {
-    expect(computeTotals([{ unitPriceCents: 37500 }], 0)).toEqual({
-      subtotalCents: 37500,
-      taxCents: 0,
-      totalCents: 37500,
+describe("computeTotals (tax-inclusive amounts)", () => {
+  it("derives the net and tax backwards from a 16% tax-inclusive amount", () => {
+    // $6,960.00 with IVA included: net $6,000.00, IVA $960.00.
+    expect(computeTotals([{ amountCents: 696000 }], 1600)).toEqual({
+      subtotalCents: 600000,
+      taxCents: 96000,
+      totalCents: 696000,
     });
   });
 
-  it("sums a multi-item subtotal", () => {
-    const totals = computeTotals(
-      [
-        { unitPriceCents: 300000 },
-        { unitPriceCents: 45000 },
-        { unitPriceCents: 37500 },
-      ],
-      0,
-    );
-    expect(totals.subtotalCents).toBe(382500);
+  it("derives the net from a smaller tax-inclusive amount", () => {
+    // $1,160.00 with IVA included: net $1,000.00, IVA $160.00.
+    expect(computeTotals([{ amountCents: 116000 }], 1600)).toEqual({
+      subtotalCents: 100000,
+      taxCents: 16000,
+      totalCents: 116000,
+    });
   });
 
-  it("rounds tax half-up at an exact .5 cent (and down below it)", () => {
-    // 5% of 10 cents = 0.5 cents → rounds UP to 1.
-    expect(computeTotals([{ unitPriceCents: 10 }], 500).taxCents).toBe(
-      1,
-    );
-    // 4% of 10 cents = 0.4 cents → rounds DOWN to 0.
-    expect(computeTotals([{ unitPriceCents: 10 }], 400).taxCents).toBe(
-      0,
-    );
+  it("rounds the per-line net half-up when the division is not exact", () => {
+    // $1.00 with IVA included: net roundHalfUp(100*10000/11600) = 86.
+    expect(computeTotals([{ amountCents: 100 }], 1600)).toEqual({
+      subtotalCents: 86,
+      taxCents: 14,
+      totalCents: 100,
+    });
   });
 
-  it("applies a zero tax rate without changing the total", () => {
-    expect(computeTotals([{ unitPriceCents: 19998 }], 0)).toEqual({
+  it("keeps the exact net when the amount divides cleanly", () => {
+    // 31320*10000/11600 = 27000 exact: net $270.00, IVA $43.20.
+    expect(computeTotals([{ amountCents: 31320 }], 1600)).toEqual({
+      subtotalCents: 27000,
+      taxCents: 4320,
+      totalCents: 31320,
+    });
+  });
+
+  it("treats a 0% tax rate as net = amount, tax = 0", () => {
+    expect(computeTotals([{ amountCents: 19998 }], 0)).toEqual({
       subtotalCents: 19998,
       taxCents: 0,
       totalCents: 19998,
     });
   });
 
-  it("defaults to 16% IVA when no tax rate is passed", () => {
-    expect(DEFAULT_TAX_RATE_BP).toBe(1600);
-    expect(computeTotals([{ unitPriceCents: 10000 }])).toEqual({
-      subtotalCents: 10000,
-      taxCents: 1600,
-      totalCents: 11600,
+  it("sums per-line nets across a multi-item invoice", () => {
+    // Nets are computed per line, then summed: tax = total - subtotal
+    // is exact by construction, never re-rounded from the sum.
+    expect(
+      computeTotals(
+        [
+          { amountCents: 696000 }, // net 600000
+          { amountCents: 116000 }, // net 100000
+        ],
+        1600,
+      ),
+    ).toEqual({
+      subtotalCents: 700000,
+      taxCents: 112000,
+      totalCents: 812000,
     });
   });
 
-  it("computes a realistic 3-item invoice with 16% IVA", () => {
-    const totals = computeTotals(
-      [
-        { unitPriceCents: 300000 }, // $3,000.00
-        { unitPriceCents: 45000 }, // $450.00
-        { unitPriceCents: 37500 }, // $375.00
-      ],
-      1600,
-    );
-    expect(totals).toEqual({
-      subtotalCents: 382500,
-      taxCents: 61200,
-      totalCents: 443700,
+  it("defaults to 16% IVA when no tax rate is passed", () => {
+    expect(DEFAULT_TAX_RATE_BP).toBe(1600);
+    // 10000*10000/11600 = 8620.68... → net 8621, tax 1379.
+    expect(computeTotals([{ amountCents: 10000 }])).toEqual({
+      subtotalCents: 8621,
+      taxCents: 1379,
+      totalCents: 10000,
     });
   });
 

@@ -82,7 +82,7 @@ async function seedInvoice(
     clientId,
     dueDate: "2030-12-31",
     taxRateBp: 0,
-    items: [{ description: "Metrics fixture", unitPriceCents: input.totalCents }],
+    items: [{ description: "Metrics fixture", amountCents: input.totalCents }],
   });
   if (!created.ok) throw new Error("test setup failed: could not create invoice");
 

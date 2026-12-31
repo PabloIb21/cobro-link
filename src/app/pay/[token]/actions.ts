@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { getPublicInvoiceByToken } from "@/lib/invoices";
-import { insertPendingPayment } from "@/lib/payments";
+import { buildCheckoutLineItems, insertPendingPayment } from "@/lib/payments";
 import { getStripe } from "@/lib/stripe";
 
 /**
@@ -40,30 +40,14 @@ export async function payAction(formData: FormData): Promise<void> {
   }
 
   // Money reaches Stripe as integer cents in the invoice's currency
-  // (MXN — src/lib/money.ts); Stripe expects lowercase ISO codes.
-  // Line items are the pre-tax items PLUS an explicit IVA line, so the
-  // charged sum is exactly invoice.totalCents — never the bare subtotal.
-  const lineItems = invoice.items.map((item) => ({
-    // Every line is a single billed amount (no qty): Stripe requires the
-    // quantity field, so it is always 1.
-    quantity: 1,
-    price_data: {
-      currency: invoice.currency.toLowerCase(),
-      unit_amount: item.unitPriceCents,
-      product_data: { name: item.description },
-    },
-  }));
-
-  if (invoice.taxCents > 0) {
-    lineItems.push({
-      quantity: 1,
-      price_data: {
-        currency: invoice.currency.toLowerCase(),
-        unit_amount: invoice.taxCents,
-        product_data: { name: `IVA (${invoice.taxRateBp / 100}%)` },
-      },
-    });
-  }
+  // (MXN — src/lib/money.ts); Stripe expects lowercase ISO codes. Line
+  // amounts are tax-inclusive, so every line is charged as entered and
+  // the charged sum is exactly invoice.totalCents — there is no
+  // separate IVA line item.
+  const lineItems = buildCheckoutLineItems({
+    currency: invoice.currency,
+    items: invoice.items,
+  });
 
   try {
     const session = await stripe.checkout.sessions.create({

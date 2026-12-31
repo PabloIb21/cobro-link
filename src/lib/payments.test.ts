@@ -11,11 +11,17 @@ import {
 } from "@/db/schema";
 import { createClient } from "@/lib/clients";
 import { createDraftInvoice } from "@/lib/invoices";
-import { insertPendingPayment, processCheckoutCompleted } from "@/lib/payments";
+import { computeTotals } from "@/lib/money";
+import {
+  buildCheckoutLineItems,
+  insertPendingPayment,
+  processCheckoutCompleted,
+} from "@/lib/payments";
 import { createUser } from "@/lib/users";
 
 const PASSWORD = "x".repeat(12);
-const TOTAL_CENTS = 443700; // the invoiceInput fixture below, at 16% IVA.
+const TOTAL_CENTS = 382500; // the invoiceInput fixture below: the sum of
+// its three tax-inclusive amounts at 16% IVA (see computeTotals).
 
 const createdEmails: string[] = [];
 
@@ -78,9 +84,9 @@ function invoiceInput(clientId: string) {
     dueDate: "2030-01-31",
     taxRateBp: 1600,
     items: [
-      { description: "API integration", unitPriceCents: 300000 },
-      { description: "Design review", unitPriceCents: 45000 },
-      { description: "Hosting retainer", unitPriceCents: 37500 },
+      { description: "API integration", amountCents: 300000 },
+      { description: "Design review", amountCents: 45000 },
+      { description: "Hosting retainer", amountCents: 37500 },
     ],
   };
 }
@@ -96,6 +102,51 @@ afterAll(async () => {
     await db.delete(users).where(eq(users.email, email));
   }
   await closeDb();
+});
+
+describe("checkout line composition", () => {
+  it("charges each line's tax-inclusive amount at quantity 1 with no separate IVA row", () => {
+    const items = [
+      { description: "Design work", amountCents: 696000 },
+      { description: "Hosting", amountCents: 464000 },
+    ];
+
+    const lineItems = buildCheckoutLineItems({ currency: "MXN", items });
+
+    expect(lineItems).toEqual([
+      {
+        quantity: 1,
+        price_data: {
+          currency: "mxn",
+          unit_amount: 696000,
+          product_data: { name: "Design work" },
+        },
+      },
+      {
+        quantity: 1,
+        price_data: {
+          currency: "mxn",
+          unit_amount: 464000,
+          product_data: { name: "Hosting" },
+        },
+      },
+    ]);
+
+    // The amounts already include IVA: no separate tax line item.
+    expect(
+      lineItems.some((line) =>
+        line.price_data.product_data.name.includes("IVA"),
+      ),
+    ).toBe(false);
+
+    // The charged sum is exactly the invoice's total — nothing added,
+    // nothing rounded.
+    const charged = lineItems.reduce(
+      (sum, line) => sum + line.price_data.unit_amount * line.quantity,
+      0,
+    );
+    expect(charged).toBe(computeTotals(items, 1600).totalCents);
+  });
 });
 
 // Integration tests — require DATABASE_URL (CI provisions Postgres 17).

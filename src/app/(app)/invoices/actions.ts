@@ -22,20 +22,21 @@ function toCents(raw: string): number {
 }
 
 /**
- * The quote form posts parallel field arrays (description/unitPrice).
+ * The quote form posts parallel field arrays (description/amount).
  * Rows without a description are ignored; every remaining row becomes a
- * line item with its price converted from MXN to integer cents.
+ * line item with its tax-inclusive amount converted from MXN to integer
+ * cents.
  */
 function readInvoiceForm(formData: FormData) {
   const descriptions = formData.getAll("description").map(String);
-  const unitPrices = formData.getAll("unitPrice").map(String);
+  const amounts = formData.getAll("amount").map(String);
 
   const items = descriptions.flatMap((description, index) => {
     if (description.trim() === "") return [];
     return [
       {
         description,
-        unitPriceCents: toCents(unitPrices[index] ?? ""),
+        amountCents: toCents(amounts[index] ?? ""),
       },
     ];
   });

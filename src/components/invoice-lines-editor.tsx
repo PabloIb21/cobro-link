@@ -6,14 +6,16 @@ import { useState } from "react";
  * Line-items editor for the new-invoice form: it starts with one row,
  * "Add line" appends more, and every row beyond the first can be
  * removed, so the one-row minimum is enforced structurally on the
- * client. The inputs keep the parallel description/unitPrice field
- * names the server action already parses; blank rows are ignored
- * there exactly as before, and the Zod contract is unchanged.
+ * client. The inputs keep the parallel description/amount field names
+ * the server action already parses; blank rows are ignored there
+ * exactly as before, and the Zod contract is unchanged.
  *
- * The live totals preview duplicates the two tiny pure helpers from
- * src/lib/money.ts (round-half-up tax rounding and the "MXN $"
- * display format) because this is a client component and must not
- * import server code. Keep the copies in sync with money.ts.
+ * Line amounts are tax-inclusive (the selected IVA is already in them),
+ * and the live totals preview derives the net backwards per line —
+ * duplicating the two tiny pure helpers from src/lib/money.ts
+ * (round-half-up and the "MXN $" display format) because this is a
+ * client component and must not import server code. Keep the copies in
+ * sync with money.ts.
  */
 
 /** Same rounding as roundHalfUp in src/lib/money.ts. */
@@ -36,17 +38,26 @@ function toCents(raw: string): number {
   return Number.isFinite(amount) ? Math.round(amount * 100) : 0;
 }
 
+/**
+ * Same backwards net derivation as computeTotals in
+ * src/lib/money.ts: the net of one tax-inclusive line amount,
+ * rounded half-up.
+ */
+function netFromAmountCents(amountCents: number, taxRateBp: number): number {
+  return roundHalfUp((amountCents * 10_000) / (10_000 + taxRateBp));
+}
+
 type LineRow = {
   key: number;
   description: string;
-  unitPrice: string;
+  amount: string;
 };
 
 const DEFAULT_TAX_RATE_BP = "1600";
 
 export function InvoiceLinesEditor() {
   const [rows, setRows] = useState<LineRow[]>([
-    { key: 0, description: "", unitPrice: "" },
+    { key: 0, description: "", amount: "" },
   ]);
   const [nextKey, setNextKey] = useState(1);
   const [taxRateBp, setTaxRateBp] = useState(DEFAULT_TAX_RATE_BP);
@@ -63,7 +74,7 @@ export function InvoiceLinesEditor() {
   function addRow() {
     setRows((current) => [
       ...current,
-      { key: nextKey, description: "", unitPrice: "" },
+      { key: nextKey, description: "", amount: "" },
     ]);
     setNextKey((key) => key + 1);
   }
@@ -74,30 +85,37 @@ export function InvoiceLinesEditor() {
     );
   }
 
+  // The entered amounts are tax-inclusive: the total is their plain
+  // sum, and the net of each line is derived backwards (rounded
+  // half-up per line), so tax = total - subtotal is exact.
+  const rate = Number(taxRateBp) || 0;
+  const totalCents = rows.reduce((sum, row) => sum + toCents(row.amount), 0);
   const subtotalCents = rows.reduce(
-    (sum, row) => sum + toCents(row.unitPrice),
+    (sum, row) => sum + netFromAmountCents(toCents(row.amount), rate),
     0,
   );
-  const taxCents = roundHalfUp(
-    (subtotalCents * (Number(taxRateBp) || 0)) / 10_000,
-  );
-  const totalCents = subtotalCents + taxCents;
+  const taxCents = totalCents - subtotalCents;
 
   return (
     <div className="flex flex-col gap-4">
-      <label className="flex w-fit flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-        Tax (IVA)
-        <select
-          name="taxRateBp"
-          value={taxRateBp}
-          onChange={(event) => setTaxRateBp(event.target.value)}
-          className={inputClass}
-        >
-          <option value="1600">16% IVA</option>
-          <option value="800">8% IVA</option>
-          <option value="0">0%</option>
-        </select>
-      </label>
+      <div className="flex w-fit flex-col gap-1 text-sm text-zinc-700 dark:text-zinc-300">
+        <label className="flex flex-col gap-1">
+          Tax (IVA)
+          <select
+            name="taxRateBp"
+            value={taxRateBp}
+            onChange={(event) => setTaxRateBp(event.target.value)}
+            className={inputClass}
+          >
+            <option value="1600">16% IVA</option>
+            <option value="800">8% IVA</option>
+            <option value="0">0%</option>
+          </select>
+        </label>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          Amounts include the selected tax.
+        </p>
+      </div>
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm text-zinc-700 dark:text-zinc-300">
@@ -116,15 +134,16 @@ export function InvoiceLinesEditor() {
               className={`min-w-48 flex-1 ${inputClass}`}
             />
             <input
-              name="unitPrice"
+              name="amount"
               type="number"
               min={0}
               step="0.01"
-              value={row.unitPrice}
+              value={row.amount}
               onChange={(event) =>
-                updateRow(row.key, { unitPrice: event.target.value })
+                updateRow(row.key, { amount: event.target.value })
               }
-              placeholder="Unit price (MXN)"
+              aria-label={`Line item ${index + 1} amount`}
+              placeholder="Amount (MXN)"
               className={`w-44 ${inputClass}`}
             />
             {rows.length > 1 && (

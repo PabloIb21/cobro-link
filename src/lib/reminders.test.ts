@@ -17,7 +17,8 @@ import { runOverdueSweep } from "@/lib/reminders";
 import { createUser } from "@/lib/users";
 
 const PASSWORD = "x".repeat(12);
-const TOTAL_CENTS = 443700; // the invoiceInput fixture below, at 16% IVA.
+const TOTAL_CENTS = 382500; // the invoiceInput fixture below: the sum of
+// its three tax-inclusive amounts at 16% IVA (see src/lib/money.ts).
 
 const createdEmails: string[] = [];
 
@@ -127,9 +128,9 @@ function invoiceInput(clientId: string, dueDate: string) {
     dueDate,
     taxRateBp: 1600,
     items: [
-      { description: "API integration", unitPriceCents: 300000 },
-      { description: "Design review", unitPriceCents: 45000 },
-      { description: "Hosting retainer", unitPriceCents: 37500 },
+      { description: "API integration", amountCents: 300000 },
+      { description: "Design review", amountCents: 45000 },
+      { description: "Hosting retainer", amountCents: 37500 },
     ],
   };
 }

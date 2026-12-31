@@ -79,6 +79,43 @@ export async function processCheckoutCompleted(
 }
 
 /**
+ * The Stripe Checkout line-item shape for one invoice line — a plain
+ * object (no Stripe SDK types here), exactly what sessions.create
+ * receives as line_items entries.
+ */
+export type CheckoutLineItem = {
+  /** Stripe requires the quantity field; every line is a single
+   * billed amount, so it is always 1. */
+  quantity: number;
+  price_data: {
+    currency: string;
+    unit_amount: number;
+    product_data: { name: string };
+  };
+};
+
+/**
+ * Composes the Stripe Checkout line items for an invoice. Line amounts
+ * are tax-inclusive (the amounts already include IVA), so every line
+ * maps to its full amount at quantity 1 and the charged sum equals
+ * invoice.totalCents exactly — there is no separate IVA line item.
+ */
+export function buildCheckoutLineItems(invoice: {
+  currency: string;
+  items: Array<{ description: string; amountCents: number }>;
+}): CheckoutLineItem[] {
+  return invoice.items.map((item) => ({
+    quantity: 1,
+    price_data: {
+      // Stripe expects lowercase ISO currency codes.
+      currency: invoice.currency.toLowerCase(),
+      unit_amount: item.amountCents,
+      product_data: { name: item.description },
+    },
+  }));
+}
+
+/**
  * Pay-page side of the flow: reserve a pending payments row keyed by
  * the Checkout Session before the client is redirected to Stripe, so a
  * completed session always lands on an existing (unique) stripe_session_id.

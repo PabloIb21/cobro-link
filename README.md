@@ -13,7 +13,9 @@ repository, not from a feature list.
 ## What it does
 
 A freelancer signs up, adds a client, and writes a quote with line
-items (prices in MXN, integer cents, 16% IVA by default). Sending the
+items (amounts in MXN, integer cents, with the selected IVA already
+included — 16% by default; the app derives the subtotal and tax
+backwards from what the client pays). Sending the
 quote turns it into an invoice with a public payment link; the client
 pays through Stripe test-mode checkout; an idempotent webhook marks
 the invoice paid; a daily cron flags overdue invoices and queues
@@ -55,14 +57,14 @@ merely displays.
 
 All numbers below are from actual runs of this repository's suites.
 
-- **82 Vitest tests (11 files)** — `npm test` against a real Postgres:
-  82 passed. The suite includes the full **5×5 transition matrix** of
+- **84 Vitest tests (11 files)** — `npm test` against a real Postgres:
+  84 passed. The suite includes the full **5×5 transition matrix** of
   the invoice state machine (every from/to pair), webhook idempotency
   (a sent invoice settles exactly once across duplicate deliveries), a
   **CAS race proven with a real second Postgres connection** holding
   the row lock while the transition is attempted, and the byte-exact
   bcrypt passphrase limit (exactly 72 bytes accepted, 144 rejected).
-- **Without `DATABASE_URL`: 40 passed, 42 skipped, exit 0** — unit
+- **Without `DATABASE_URL`: 42 passed, 42 skipped, exit 0** — unit
   tests still gate every commit; DB-bound integration tests skip
   cleanly instead of crashing.
 - **6 Playwright E2E tests (3 files)** — `npm run test:e2e`, Chromium,
@@ -73,9 +75,9 @@ All numbers below are from actual runs of this repository's suites.
   E2E environment sets no Stripe keys; inherited-key query params
   (`?status=constructor&error=toString`) never reach the renderer; and
   the full happy path — signup → client → two-item quote at 16% IVA →
-  send → the dashboard tracks the pending amount ($300 + $500 +
-  16% IVA = **$928.00**).
-- **3 Drizzle migrations** applied by CI (`drizzle-kit migrate`)
+  send → the dashboard tracks the pending amount ($696 + $464, IVA
+  included = **$1,160.00** charged).
+- **4 Drizzle migrations** applied by CI (`drizzle-kit migrate`)
   before any test or build runs.
 - **CI runs the whole gate on every push/PR**: `next typegen` →
   typecheck → lint → migrate → test → build → E2E, plus a visible
@@ -138,8 +140,8 @@ npm run dev                       # http://localhost:3000
 Tests:
 
 ```bash
-npm test                          # Vitest: 82 tests against the docker DB
-npm test                          # (no DATABASE_URL → 40 pass, 42 skip, exit 0)
+npm test                          # Vitest: 84 tests against the docker DB
+npm test                          # (no DATABASE_URL → 42 pass, 42 skip, exit 0)
 npx playwright install chromium   # once, for E2E
 npm run test:e2e                  # Playwright: boots next dev on :3311 itself
 ```

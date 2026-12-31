@@ -119,12 +119,17 @@ function invoiceInput(clientId: string, dueDate: string = "2030-01-31") {
     dueDate,
     taxRateBp: 1600,
     items: [
-      { description: "API integration", unitPriceCents: 300000 },
-      { description: "Design review", unitPriceCents: 45000 },
-      { description: "Hosting retainer", unitPriceCents: 37500 },
+      { description: "API integration", amountCents: 300000 },
+      { description: "Design review", amountCents: 45000 },
+      { description: "Hosting retainer", amountCents: 37500 },
     ],
   };
 }
+
+// The fixture amounts above are tax-inclusive (16% IVA): their sum is
+// the total, and the per-line nets derive backwards — 300000 → 258621,
+// 45000 → 38793, 37500 → 32328 (each rounded half-up), so
+// subtotal 329742 and tax 52758 (total 382500).
 
 afterAll(async () => {
   // File-scope hooks run even when the suites below are skipped — never
@@ -153,9 +158,9 @@ describe.skipIf(!process.env.DATABASE_URL)("invoices domain", () => {
     expect(result.invoice).toMatchObject({
       number: `INV-${year}-1`,
       status: "draft",
-      subtotalCents: 382500,
-      taxCents: 61200,
-      totalCents: 443700,
+      subtotalCents: 329742,
+      taxCents: 52758,
+      totalCents: 382500,
     });
     expect(result.invoice.publicToken).toMatch(UUID_PATTERN);
 
@@ -183,7 +188,7 @@ describe.skipIf(!process.env.DATABASE_URL)("invoices domain", () => {
     expect(
       items.map((item) => [
         item.description,
-        item.unitPriceCents,
+        item.amountCents,
         item.position,
       ]),
     ).toEqual([
@@ -279,7 +284,7 @@ describe.skipIf(!process.env.DATABASE_URL)("invoices domain", () => {
     expect(rows[0].number).toMatch(/-2$/);
     expect(rows[1].number).toMatch(/-1$/);
     expect(rows[0].status).toBe("draft");
-    expect(rows[0].totalCents).toBe(443700);
+    expect(rows[0].totalCents).toBe(382500);
   });
 
   it("owner can send a draft and then void it; void is terminal", async () => {
@@ -464,17 +469,17 @@ describe.skipIf(!process.env.DATABASE_URL)("invoices domain", () => {
       status: "draft",
       issueDate: new Date().toISOString().slice(0, 10),
       dueDate: "2030-01-31",
-      subtotalCents: 382500,
-      taxCents: 61200,
-      totalCents: 443700,
+      subtotalCents: 329742,
+      taxCents: 52758,
+      totalCents: 382500,
       currency: "MXN",
       clientName: client.name,
     });
     // Items render in authoring order (position), never insert order.
     expect(invoice.items).toEqual([
-      { description: "API integration", unitPriceCents: 300000 },
-      { description: "Design review", unitPriceCents: 45000 },
-      { description: "Hosting retainer", unitPriceCents: 37500 },
+      { description: "API integration", amountCents: 300000 },
+      { description: "Design review", amountCents: 45000 },
+      { description: "Hosting retainer", amountCents: 37500 },
     ]);
   });
 
@@ -487,7 +492,7 @@ describe("invoice input validation", () => {
   const valid = {
     clientId: "1b0e6b34-8f4e-4a52-9f6e-3d2b1a0c9d11",
     dueDate: "2030-01-31",
-    items: [{ description: "Consulting", unitPriceCents: 10000 }],
+    items: [{ description: "Consulting", amountCents: 10000 }],
   };
 
   it("accepts a minimal invoice and defaults the tax rate to 16% IVA", () => {
@@ -516,17 +521,17 @@ describe("invoice input validation", () => {
     ).toBe(false);
   });
 
-  it("rejects unit price cents outside 0..10,000,000", () => {
+  it("rejects amount cents outside 0..10,000,000", () => {
     expect(
       invoiceInputSchema.safeParse({
         ...valid,
-        items: [{ description: "X", unitPriceCents: -1 }],
+        items: [{ description: "X", amountCents: -1 }],
       }).success,
     ).toBe(false);
     expect(
       invoiceInputSchema.safeParse({
         ...valid,
-        items: [{ description: "X", unitPriceCents: 10_000_001 }],
+        items: [{ description: "X", amountCents: 10_000_001 }],
       }).success,
     ).toBe(false);
   });
@@ -544,13 +549,13 @@ describe("invoice input validation", () => {
     expect(
       invoiceInputSchema.safeParse({
         ...valid,
-        items: [{ description: "   ", unitPriceCents: 100 }],
+        items: [{ description: "   ", amountCents: 100 }],
       }).success,
     ).toBe(false);
     expect(
       invoiceInputSchema.safeParse({
         ...valid,
-        items: [{ description: "x".repeat(201), unitPriceCents: 100 }],
+        items: [{ description: "x".repeat(201), amountCents: 100 }],
       }).success,
     ).toBe(false);
   });

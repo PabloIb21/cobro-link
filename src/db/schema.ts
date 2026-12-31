@@ -102,7 +102,8 @@ export const invoiceItems = pgTable(
       .notNull()
       .references(() => invoices.id, { onDelete: "cascade" }),
     description: text("description").notNull(),
-    unitPriceCents: integer("unit_price_cents").notNull(),
+    /** The full tax-inclusive amount for this line (IVA included). */
+    amountCents: integer("amount_cents").notNull(),
     position: integer("position").notNull().default(0),
   },
   (t) => [index("invoice_items_invoice_idx").on(t.invoiceId)],

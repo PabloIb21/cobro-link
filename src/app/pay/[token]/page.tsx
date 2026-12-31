@@ -154,7 +154,7 @@ function PayableCard({
                 {item.description}
               </td>
               <td className="py-2 text-right tabular-nums text-zinc-900 dark:text-zinc-50">
-                {formatMoney(item.unitPriceCents, invoice.currency)}
+                {formatMoney(item.amountCents, invoice.currency)}
               </td>
             </tr>
           ))}

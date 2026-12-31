@@ -6,11 +6,11 @@ import { DEFAULT_TAX_RATE_BP } from "@/lib/money";
 
 export const invoiceItemInputSchema = z.object({
   description: z.string().trim().min(1, "Description is required.").max(200),
-  unitPriceCents: z
+  amountCents: z
     .number()
-    .int("Unit price must be whole cents.")
-    .min(0, "Unit price cannot be negative.")
-    .max(10_000_000, "Unit price is too high."),
+    .int("Amount must be whole cents.")
+    .min(0, "Amount cannot be negative.")
+    .max(10_000_000, "Amount is too high."),
 });
 
 export const invoiceInputSchema = z.object({

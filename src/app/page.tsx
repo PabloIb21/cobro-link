@@ -47,8 +47,11 @@ export default async function Home() {
       {/*
         Static product preview below the fold: a read-only invoice card
         rendered with the same markup and money format as the real pay
-        page. The values are illustrative and hand-computed ($12,000.00
-        + $80.00 = $12,080.00 subtotal, 16% IVA = $1,932.80).
+        page. The values are illustrative and hand-computed with
+        tax-inclusive amounts ($13,920.00 + $928.00 = $14,848.00 total,
+        16% IVA already included: subtotal $12,800.00, tax $2,048.00,
+        because 13920*10000/11600 = 12000 exact and
+        928*10000/11600 = 800 exact).
       */}
       <section className="mx-auto w-full max-w-2xl px-6 pb-24">
         <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
@@ -84,7 +87,7 @@ export default async function Home() {
                   Website redesign
                 </td>
                 <td className="py-2 text-right tabular-nums text-zinc-900 dark:text-zinc-50">
-                  MXN $12,000.00
+                  MXN $13,920.00
                 </td>
               </tr>
               <tr>
@@ -92,7 +95,7 @@ export default async function Home() {
                   Monthly hosting
                 </td>
                 <td className="py-2 text-right tabular-nums text-zinc-900 dark:text-zinc-50">
-                  MXN $80.00
+                  MXN $928.00
                 </td>
               </tr>
             </tbody>
@@ -100,22 +103,22 @@ export default async function Home() {
           <dl className="flex flex-col gap-1 text-sm text-zinc-600 dark:text-zinc-400">
             <div className="flex justify-between">
               <dt>Subtotal</dt>
-              <dd className="tabular-nums">MXN $12,080.00</dd>
+              <dd className="tabular-nums">MXN $12,800.00</dd>
             </div>
             <div className="flex justify-between">
               <dt>Tax (16% IVA)</dt>
-              <dd className="tabular-nums">MXN $1,932.80</dd>
+              <dd className="tabular-nums">MXN $2,048.00</dd>
             </div>
             <div className="flex justify-between text-base font-semibold text-zinc-900 dark:text-zinc-50">
               <dt>Total</dt>
-              <dd className="tabular-nums">MXN $14,012.80</dd>
+              <dd className="tabular-nums">MXN $14,848.00</dd>
             </div>
           </dl>
           <button
             type="button"
             className="w-full rounded-md bg-emerald-600 px-4 py-3 text-base font-medium text-white hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:bg-emerald-500 dark:hover:bg-emerald-400"
           >
-            Pay MXN $14,012.80
+            Pay MXN $14,848.00
           </button>
           <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
             Secure checkout with Stripe
