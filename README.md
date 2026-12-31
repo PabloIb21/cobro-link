@@ -141,7 +141,7 @@ Tests:
 
 ```bash
 npm test                          # Vitest: 84 tests against the docker DB
-npm test                          # (no DATABASE_URL → 42 pass, 42 skip, exit 0)
+DATABASE_URL= npm test            # same suite DB-less: 42 pass, 42 skip, exit 0
 npx playwright install chromium   # once, for E2E
 npm run test:e2e                  # Playwright: boots next dev on :3311 itself
 ```
