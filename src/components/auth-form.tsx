@@ -32,13 +32,14 @@ export function AuthForm({ mode, action }: Props) {
       </label>
 
       <label className={labelClass}>
-        Passphrase
+        Password
         <input
           name="password"
           type="password"
           required
           minLength={mode === "signup" ? 8 : undefined}
           maxLength={72}
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
           className={inputClass}
         />
       </label>
@@ -52,7 +53,7 @@ export function AuthForm({ mode, action }: Props) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-zinc-900 px-4 py-2 text-base font-medium text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+        className="rounded-md bg-emerald-600 px-4 py-2 text-base font-medium text-white hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-60 dark:bg-emerald-500 dark:hover:bg-emerald-400"
       >
         {pending ? "Working…" : mode === "login" ? "Sign in" : "Create account"}
       </button>

@@ -97,7 +97,7 @@ Honest list of what the MVP deliberately defers:
   limiter reads the first hop; on platforms that append rather than
   overwrite the header, clients can spoof it.
 - **The payment link is exposed on sent/overdue rows of the invoices
-  list** ("Pay link ↗", closes the gap the T8 E2E seeding run found);
+  list** ("Pay link", closes the gap the T8 E2E seeding run found);
   a copy-to-clipboard affordance for sharing it is still future work.
 - **`next-auth` is pinned to the exact `5.0.0-beta.32`** — the beta
   channel can move under a caret; the pin is deliberate and surfaced

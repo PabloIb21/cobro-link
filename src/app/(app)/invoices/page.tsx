@@ -2,19 +2,19 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { sendInvoiceAction, voidInvoiceAction } from "./actions";
+import { CopyLinkButton } from "@/components/copy-link-button";
 import type { InvoiceStatus } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { OWNER_TARGETS } from "@/lib/invoice-state";
 import { listInvoices } from "@/lib/invoices";
 import { formatMoney } from "@/lib/money";
 
-/** A status-"draft" invoice is presented as a quote (T3 scope). */
 const STATUS_LABELS: Record<InvoiceStatus, string> = {
-  draft: "Quote",
+  draft: "Draft",
   sent: "Sent",
   paid: "Paid",
   overdue: "Overdue",
-  void: "Void",
+  void: "Cancelled",
 };
 
 const STATUS_STYLES: Record<InvoiceStatus, string> = {
@@ -28,7 +28,7 @@ const STATUS_STYLES: Record<InvoiceStatus, string> = {
 const ERROR_MESSAGES: Record<string, string> = {
   not_found: "That invoice no longer exists or belongs to another account.",
   invalid_transition:
-    "That change is not allowed from the invoice's current status — refresh and try again.",
+    "That change is not allowed from the invoice's current status. Refresh and try again.",
 };
 
 /**
@@ -59,20 +59,15 @@ async function InvoicesContent({
     <section className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Invoices &amp; quotes
+          Invoices
         </h1>
         <Link
           href="/invoices/new"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:bg-emerald-500 dark:hover:bg-emerald-400"
         >
-          New quote
+          New invoice
         </Link>
       </div>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        A quote is a draft invoice — sending it turns it into an invoice.
-        Only the payment webhook marks an invoice paid; voiding is an
-        owner action.
-      </p>
 
       {error && ERROR_MESSAGES[error] && (
         <p
@@ -85,7 +80,7 @@ async function InvoicesContent({
 
       {rows.length === 0 ? (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          No quotes or invoices yet — create your first quote.
+          No invoices yet. Create your first invoice.
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -95,32 +90,42 @@ async function InvoicesContent({
               className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-zinc-200 p-4 dark:border-zinc-800"
             >
               <div>
-                <p className="font-mono text-sm text-zinc-900 dark:text-zinc-50">
+                <p className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-50">
                   {invoice.number}
                 </p>
-                <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                  {invoice.clientName} · issued {invoice.issueDate} · due{" "}
-                  {invoice.dueDate}
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
+                  {invoice.clientName}
                 </p>
-              </div>
-              <div className="flex items-center gap-3">
-                {(invoice.status === "sent" || invoice.status === "overdue") && (
-                  <Link
-                    href={`/pay/${invoice.publicToken}`}
-                    className="text-sm text-sky-700 underline underline-offset-2 dark:text-sky-400"
-                  >
-                    Pay link ↗
-                  </Link>
+                <p className="text-xs text-zinc-500 dark:text-zinc-500">
+                  Due {invoice.dueDate}
+                </p>
+                {invoice.status === "draft" && (
+                  <p className="text-xs text-zinc-500 dark:text-zinc-500">
+                    Send it to turn it into an invoice.
+                  </p>
                 )}
-                <TransitionActions invoiceId={invoice.id} status={invoice.status} />
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-base font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+                  {formatMoney(invoice.totalCents)}
+                </span>
                 <span
                   className={`rounded-full border px-2.5 py-0.5 text-xs ${STATUS_STYLES[invoice.status]}`}
                 >
                   {STATUS_LABELS[invoice.status]}
                 </span>
-                <span className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
-                  {formatMoney(invoice.totalCents)}
-                </span>
+                {(invoice.status === "sent" || invoice.status === "overdue") && (
+                  <>
+                    <Link
+                      href={`/pay/${invoice.publicToken}`}
+                      className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-400 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    >
+                      Pay link
+                    </Link>
+                    <CopyLinkButton token={invoice.publicToken} />
+                  </>
+                )}
+                <TransitionActions invoiceId={invoice.id} status={invoice.status} />
               </div>
             </li>
           ))}
@@ -132,8 +137,9 @@ async function InvoicesContent({
 
 /**
  * Owner-allowed transitions per the machine's OWNER_TARGETS — Send on a
- * draft, Void on draft/sent/overdue. Terminal rows render no actions;
- * the domain re-checks every transition server-side.
+ * draft, Cancel (the domain's void) on draft/sent/overdue. Terminal
+ * rows render no actions; the domain re-checks every transition
+ * server-side.
  */
 function TransitionActions({
   invoiceId,
@@ -151,7 +157,7 @@ function TransitionActions({
           <input type="hidden" name="invoiceId" value={invoiceId} />
           <button
             type="submit"
-            className="rounded-md bg-sky-600 px-3 py-1.5 text-sm font-medium text-white"
+            className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:bg-emerald-500 dark:hover:bg-emerald-400"
           >
             Send
           </button>
@@ -162,9 +168,9 @@ function TransitionActions({
           <input type="hidden" name="invoiceId" value={invoiceId} />
           <button
             type="submit"
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950"
           >
-            Void
+            Cancel
           </button>
         </form>
       )}

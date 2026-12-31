@@ -42,9 +42,15 @@ export function computeTotals(
   return { subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
 }
 
-/** Presentation helper: integer cents → localized currency string. */
+/**
+ * Presentation helper: integer cents → a display string such as
+ * "MXN $13,920.00" — currency code, a space, "$", and the grouped
+ * amount with exactly two decimals.
+ */
 export function formatMoney(cents: number, currency: string = "MXN"): string {
-  return new Intl.NumberFormat("en-MX", { style: "currency", currency }).format(
-    cents / 100,
-  );
+  const amount = (cents / 100).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${currency} $${amount}`;
 }

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { signOutAction } from "@/app/(auth)/actions";
+import { Nav } from "@/components/nav";
 import { getUser } from "@/lib/dal";
 
 /**
@@ -18,10 +19,8 @@ export default function AppLayout({
   return (
     <div className="min-h-dvh">
       <header className="border-b border-zinc-200 dark:border-zinc-800">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-3">
-          <span className="font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-            cobro-link
-          </span>
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3">
+          <Nav />
           <Suspense fallback={<span className="text-sm">…</span>}>
             <UserMenu />
           </Suspense>
@@ -45,7 +44,7 @@ async function UserMenu() {
       <form action={signOutAction}>
         <button
           type="submit"
-          className="rounded-md border border-zinc-300 px-3 py-1 dark:border-zinc-700"
+          className="rounded-md border border-zinc-300 px-3 py-1 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-400 dark:border-zinc-700 dark:hover:bg-zinc-800"
         >
           Sign out
         </button>

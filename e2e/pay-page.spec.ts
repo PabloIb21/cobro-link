@@ -8,9 +8,9 @@ import { expect, test } from "@playwright/test";
  * never a crash.
  *
  * The pay link is exposed on sent/overdue rows in the invoices list
- * ("Pay link ↗"); this spec seeds a sent invoice through the UI only
- * and then follows the real link to the pay page, proving both the
- * payable card and the keyless not_configured click path.
+ * (a "Pay link" button); this spec seeds a sent invoice through the UI
+ * only and then follows the real link to the pay page, proving both
+ * the payable card and the keyless not_configured click path.
  */
 
 const PASSWORD = "correct horse battery";
@@ -25,13 +25,14 @@ test("a UI-seeded sent invoice exposes its pay link; the keyless Pay click rende
   await page
     .getByLabel("Email")
     .fill(`e2e-${randomUUID()}@example.com`);
-  await page.getByLabel("Passphrase").fill(PASSWORD);
+  await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto("/clients");
-  await page.getByLabel("Name").fill("Pacific Coffee");
   await page.getByRole("button", { name: "Add client" }).click();
+  await page.getByLabel("Name").fill("Pacific Coffee");
+  await page.getByRole("button", { name: "Save client" }).click();
   await expect(page.getByText("Pacific Coffee")).toBeVisible();
 
   await page.goto("/invoices/new");
@@ -39,31 +40,31 @@ test("a UI-seeded sent invoice exposes its pay link; the keyless Pay click rende
   await page
     .getByLabel("Due date")
     .fill(new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10));
-  await page.getByLabel("Tax rate").selectOption({ label: "16% IVA" });
+  await page.getByLabel("Tax (IVA)").selectOption({ label: "16% IVA" });
   await page.getByPlaceholder("Line item 1 description").fill("Monthly retainer");
   await page.getByPlaceholder("Qty").first().fill("3");
   await page.getByPlaceholder("Unit price (MXN)").first().fill("90.00");
-  await page.getByRole("button", { name: "Create quote" }).click();
+  await page.getByRole("button", { name: "Create invoice" }).click();
   await expect(page).toHaveURL(/\/invoices$/);
 
   const row = page.getByRole("listitem").filter({ hasText: "Pacific Coffee" });
-  await expect(row.getByText("MX$313.20")).toBeVisible();
+  await expect(row.getByText("MXN $313.20")).toBeVisible();
   await row.getByRole("button", { name: "Send" }).click();
   await expect(row.getByText("Sent", { exact: true })).toBeVisible();
 
   // The exposed pay link navigates to the public pay page, which
   // shows the payable card — the tax-inclusive total in the Pay
   // button (role-unique: no substring ambiguity with streamed DOM).
-  await row.getByRole("link", { name: "Pay link ↗" }).click();
+  await row.getByRole("link", { name: "Pay link" }).click();
   await expect(
     page.getByRole("heading", { name: "Pay your invoice" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Pay MX$313.20" }),
+    page.getByRole("button", { name: "Pay MXN $313.20" }),
   ).toBeVisible();
 
   // Keyless environment: Pay must surface the not_configured state.
-  await page.getByRole("button", { name: "Pay MX$313.20" }).click();
+  await page.getByRole("button", { name: "Pay MXN $313.20" }).click();
   await expect(page).toHaveURL(/\/pay\/.+\?error=not_configured$/);
   await expect(
     page

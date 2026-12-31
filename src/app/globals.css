@@ -24,3 +24,13 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/*
+ * Tailwind v4's preflight removed the browser-default pointer cursor
+ * on buttons; restore it for every enabled button and for <summary>
+ * toggles (details/summary forms on the clients page).
+ */
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}

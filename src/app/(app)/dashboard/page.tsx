@@ -10,13 +10,13 @@ import { formatMoney } from "@/lib/money";
 /** The recent list is a slice of the full invoices list, reused as-is. */
 const RECENT_INVOICE_LIMIT = 5;
 
-/** Same labels as the invoices page — a draft is presented as a quote. */
+/** Same labels as the invoices page. */
 const STATUS_LABELS: Record<InvoiceStatus, string> = {
-  draft: "Quote",
+  draft: "Draft",
   sent: "Sent",
   paid: "Paid",
   overdue: "Overdue",
-  void: "Void",
+  void: "Cancelled",
 };
 
 /** Same badge styling as the invoices page rows. */
@@ -47,6 +47,9 @@ async function DashboardContent() {
     listInvoices(user.id),
   ]);
   const recent = invoices.slice(0, RECENT_INVOICE_LIMIT);
+  const pendingHint = `${metrics.overdueCount} overdue / ${metrics.draftCount} ${
+    metrics.draftCount === 1 ? "draft" : "drafts"
+  }`;
 
   return (
     <section className="flex flex-col gap-6">
@@ -56,9 +59,9 @@ async function DashboardContent() {
         </h1>
         <Link
           href="/invoices/new"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:bg-emerald-500 dark:hover:bg-emerald-400"
         >
-          New quote
+          New invoice
         </Link>
       </div>
 
@@ -71,16 +74,17 @@ async function DashboardContent() {
         <StatCard
           label="Pending"
           value={formatMoney(metrics.pendingCents)}
-          hint={`${metrics.overdueCount} overdue · ${metrics.draftCount} quotes`}
+          hint={pendingHint}
         />
         <StatCard
           label="Median days-to-payment"
           value={
             metrics.daysToPaymentMedian === null
-              ? "—"
+              ? undefined
               : `${metrics.daysToPaymentMedian} days`
           }
           hint="From issue to payment (p50)"
+          emptyHint="First payment will show it here"
         />
       </div>
 
@@ -95,7 +99,7 @@ async function DashboardContent() {
         </h2>
         {recent.length === 0 ? (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            No quotes or invoices yet — create your first quote.
+            No invoices yet. Create your first invoice.
           </p>
         ) : (
           <ul className="flex flex-col gap-3">
@@ -105,22 +109,29 @@ async function DashboardContent() {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-zinc-200 p-4 dark:border-zinc-800"
               >
                 <div>
-                  <p className="font-mono text-sm text-zinc-900 dark:text-zinc-50">
+                  <p className="font-mono text-sm font-semibold text-zinc-900 dark:text-zinc-50">
                     {invoice.number}
                   </p>
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                    {invoice.clientName} · issued {invoice.issueDate} · due{" "}
-                    {invoice.dueDate}
+                  <p className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
+                    {invoice.clientName}
                   </p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-500">
+                    Due {invoice.dueDate}
+                  </p>
+                  {invoice.status === "draft" && (
+                    <p className="text-xs text-zinc-500 dark:text-zinc-500">
+                      Send it to turn it into an invoice.
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
+                  <span className="text-base font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
+                    {formatMoney(invoice.totalCents)}
+                  </span>
                   <span
                     className={`rounded-full border px-2.5 py-0.5 text-xs ${STATUS_STYLES[invoice.status]}`}
                   >
                     {STATUS_LABELS[invoice.status]}
-                  </span>
-                  <span className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
-                    {formatMoney(invoice.totalCents)}
                   </span>
                 </div>
               </li>
@@ -136,17 +147,26 @@ function StatCard({
   label,
   value,
   hint,
+  emptyHint,
 }: {
   label: string;
-  value: string;
+  /** Omitted when there is nothing to show yet (median with no payments). */
+  value: string | undefined;
   hint: string;
+  emptyHint?: string;
 }) {
   return (
     <div className="flex flex-col gap-1 rounded-md border border-zinc-200 p-4 dark:border-zinc-800">
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">{label}</p>
-      <p className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-        {value}
+      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-500">
+        {label}
       </p>
+      {value === undefined ? (
+        <p className="text-sm text-zinc-500 dark:text-zinc-500">{emptyHint}</p>
+      ) : (
+        <p className="text-2xl font-semibold tracking-tight tabular-nums text-zinc-900 dark:text-zinc-50">
+          {value}
+        </p>
+      )}
       <p className="text-xs text-zinc-500 dark:text-zinc-500">{hint}</p>
     </div>
   );
@@ -166,8 +186,7 @@ function CollectedVsPendingBar({
   const tracked = collectedCents + pendingCents;
   const collectedShare = tracked > 0 ? collectedCents / tracked : 0;
   const pendingShare = tracked > 0 ? pendingCents / tracked : 0;
-  const asPercent = (share: number) =>
-    `${Math.round(share * 100)}%`;
+  const asPercent = (share: number) => `${Math.round(share * 100)}%`;
 
   return (
     <div className="flex flex-col gap-2 rounded-md border border-zinc-200 p-4 dark:border-zinc-800">
@@ -195,11 +214,11 @@ function CollectedVsPendingBar({
       <div className="flex flex-wrap gap-4 text-xs text-zinc-600 dark:text-zinc-400">
         <span className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          Collected {formatMoney(collectedCents)} · {asPercent(collectedShare)}
+          Collected {formatMoney(collectedCents)}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-amber-500" />
-          Pending {formatMoney(pendingCents)} · {asPercent(pendingShare)}
+          Pending {formatMoney(pendingCents)}
         </span>
       </div>
     </div>

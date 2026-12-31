@@ -107,7 +107,7 @@ export async function signupAction(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Account created — please sign in." };
+      return { error: "Account created. Please sign in." };
     }
     throw error;
   }

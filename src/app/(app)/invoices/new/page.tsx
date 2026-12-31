@@ -2,35 +2,35 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { createQuoteAction } from "../actions";
+import { InvoiceLinesEditor } from "@/components/invoice-lines-editor";
 import { requireUser } from "@/lib/dal";
 import { listClients } from "@/lib/clients";
 
-/** Fixed parallel rows — rows left without a description are ignored. */
-const ITEM_ROWS = [0, 1, 2, 3];
+export const metadata = { title: "New invoice / Cobrolink" };
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_input:
-    "Please check the form — at least one line item needs a description, quantity and unit price.",
-  client_not_found: "That client no longer exists — pick another one.",
+    "Please check the form. At least one line item needs a description, quantity and unit price.",
+  client_not_found: "That client no longer exists. Pick another one.",
   number_conflict:
-    "Could not assign an invoice number — please try again.",
+    "Could not assign an invoice number. Please try again.",
 };
 
 /**
  * Cache Components contract (see src/lib/dal.ts): the shell stays
  * session-free; the guarded, data-bound content is behind <Suspense>.
  */
-export default function NewQuotePage({
+export default function NewInvoicePage({
   searchParams,
 }: PageProps<"/invoices/new">) {
   return (
     <Suspense fallback={null}>
-      <NewQuoteContent searchParams={searchParams} />
+      <NewInvoiceContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function NewQuoteContent({
+async function NewInvoiceContent({
   searchParams,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -49,7 +49,7 @@ async function NewQuoteContent({
     <section className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-          New quote
+          New invoice
         </h1>
         <Link
           href="/invoices"
@@ -58,10 +58,6 @@ async function NewQuoteContent({
           Back to invoices
         </Link>
       </div>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        A quote is a draft invoice; unit prices are in MXN and stored as
-        integer cents.
-      </p>
 
       {error && ERROR_MESSAGES[error] && (
         <p
@@ -74,7 +70,7 @@ async function NewQuoteContent({
 
       {clientList.length === 0 ? (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          You need a client first — add one on the{" "}
+          You need a client first. Add one on the{" "}
           <Link href="/clients" className="underline dark:text-zinc-300">
             clients page
           </Link>
@@ -105,54 +101,15 @@ async function NewQuoteContent({
                 className={inputClass}
               />
             </label>
-            <label className={labelClass}>
-              Tax rate
-              <select name="taxRateBp" defaultValue="1600" className={inputClass}>
-                <option value="1600">16% IVA</option>
-                <option value="800">8%</option>
-                <option value="0">0%</option>
-              </select>
-            </label>
           </div>
 
-          <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm text-zinc-700 dark:text-zinc-300">
-              Line items — leave unused rows blank
-            </legend>
-            {ITEM_ROWS.map((row) => (
-              <div key={row} className="flex flex-wrap gap-2">
-                <input
-                  name="description"
-                  maxLength={200}
-                  placeholder={`Line item ${row + 1} description`}
-                  className={`min-w-48 flex-1 ${inputClass}`}
-                />
-                <input
-                  name="qty"
-                  type="number"
-                  min={1}
-                  max={10000}
-                  defaultValue={row === 0 ? 1 : undefined}
-                  placeholder="Qty"
-                  className={`w-20 ${inputClass}`}
-                />
-                <input
-                  name="unitPrice"
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  placeholder="Unit price (MXN)"
-                  className={`w-44 ${inputClass}`}
-                />
-              </div>
-            ))}
-          </fieldset>
+          <InvoiceLinesEditor />
 
           <button
             type="submit"
-            className="w-fit rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+            className="w-fit rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:bg-emerald-500 dark:hover:bg-emerald-400"
           >
-            Create quote
+            Create invoice
           </button>
         </form>
       )}

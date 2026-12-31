@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "cobro-link — quote it, link it, get paid",
+  title: "Cobrolink",
   description:
-    "Collections SaaS-lite for Mexican freelancers: quotes to invoices, public payment links, idempotent Stripe webhooks and overdue reminders.",
+    "Send invoices with a payment link your clients can pay right away. Built for Mexican freelancers.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
