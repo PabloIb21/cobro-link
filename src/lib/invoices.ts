@@ -154,7 +154,6 @@ export async function createDraftInvoice(
           input.items.map((item, position) => ({
             invoiceId: created.id,
             description: item.description,
-            qty: item.qty,
             unitPriceCents: item.unitPriceCents,
             position,
           })),
@@ -301,7 +300,6 @@ export type PublicInvoice = {
   clientName: string;
   items: Array<{
     description: string;
-    qty: number;
     unitPriceCents: number;
   }>;
 };
@@ -335,7 +333,6 @@ export async function getPublicInvoiceByToken(
   const items = await db
     .select({
       description: invoiceItems.description,
-      qty: invoiceItems.qty,
       unitPriceCents: invoiceItems.unitPriceCents,
     })
     .from(invoiceItems)

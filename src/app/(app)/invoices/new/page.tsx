@@ -10,7 +10,7 @@ export const metadata = { title: "New invoice / Cobrolink" };
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_input:
-    "Please check the form. At least one line item needs a description, quantity and unit price.",
+    "Please check the form. Every line item needs a description and a unit price.",
   client_not_found: "That client no longer exists. Pick another one.",
   number_conflict:
     "Could not assign an invoice number. Please try again.",

@@ -4,13 +4,12 @@
  * rate product) is rounded half-up to the nearest cent before anything
  * is stored or summed.
  *
- * Input validation (at least one line item, qty ≥ 1, unitPriceCents ≥ 0,
+ * Input validation (at least one line item, unitPriceCents ≥ 0,
  * 0 ≤ taxRateBp ≤ 10 000) lives in src/lib/validation/invoices.ts —
  * these functions trust their caller.
  */
 
 export type MoneyItem = {
-  qty: number;
   unitPriceCents: number;
 };
 
@@ -33,7 +32,7 @@ export function computeTotals(
   taxRateBp: number = DEFAULT_TAX_RATE_BP,
 ): Totals {
   const subtotalCents = items.reduce(
-    (sum, item) => sum + item.qty * item.unitPriceCents,
+    (sum, item) => sum + item.unitPriceCents,
     0,
   );
 

@@ -55,14 +55,14 @@ merely displays.
 
 All numbers below are from actual runs of this repository's suites.
 
-- **83 Vitest tests (11 files)** — `npm test` against a real Postgres:
-  83 passed. The suite includes the full **5×5 transition matrix** of
+- **82 Vitest tests (11 files)** — `npm test` against a real Postgres:
+  82 passed. The suite includes the full **5×5 transition matrix** of
   the invoice state machine (every from/to pair), webhook idempotency
   (a sent invoice settles exactly once across duplicate deliveries), a
   **CAS race proven with a real second Postgres connection** holding
   the row lock while the transition is attempted, and the byte-exact
   bcrypt passphrase limit (exactly 72 bytes accepted, 144 rejected).
-- **Without `DATABASE_URL`: 41 passed, 42 skipped, exit 0** — unit
+- **Without `DATABASE_URL`: 40 passed, 42 skipped, exit 0** — unit
   tests still gate every commit; DB-bound integration tests skip
   cleanly instead of crashing.
 - **6 Playwright E2E tests (3 files)** — `npm run test:e2e`, Chromium,
@@ -73,9 +73,9 @@ All numbers below are from actual runs of this repository's suites.
   E2E environment sets no Stripe keys; inherited-key query params
   (`?status=constructor&error=toString`) never reach the renderer; and
   the full happy path — signup → client → two-item quote at 16% IVA →
-  send → the dashboard tracks the pending amount ($2×150 + $1×500 +
+  send → the dashboard tracks the pending amount ($300 + $500 +
   16% IVA = **$928.00**).
-- **2 Drizzle migrations** applied by CI (`drizzle-kit migrate`)
+- **3 Drizzle migrations** applied by CI (`drizzle-kit migrate`)
   before any test or build runs.
 - **CI runs the whole gate on every push/PR**: `next typegen` →
   typecheck → lint → migrate → test → build → E2E, plus a visible
@@ -138,8 +138,8 @@ npm run dev                       # http://localhost:3000
 Tests:
 
 ```bash
-npm test                          # Vitest: 83 tests against the docker DB
-npm test                          # (no DATABASE_URL → 41 pass, 42 skip, exit 0)
+npm test                          # Vitest: 82 tests against the docker DB
+npm test                          # (no DATABASE_URL → 40 pass, 42 skip, exit 0)
 npx playwright install chromium   # once, for E2E
 npm run test:e2e                  # Playwright: boots next dev on :3311 itself
 ```

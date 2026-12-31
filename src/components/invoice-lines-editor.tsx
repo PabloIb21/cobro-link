@@ -6,9 +6,9 @@ import { useState } from "react";
  * Line-items editor for the new-invoice form: it starts with one row,
  * "Add line" appends more, and every row beyond the first can be
  * removed, so the one-row minimum is enforced structurally on the
- * client. The inputs keep the parallel description/qty/unitPrice
- * field names the server action already parses; blank rows are
- * ignored there exactly as before, and the Zod contract is unchanged.
+ * client. The inputs keep the parallel description/unitPrice field
+ * names the server action already parses; blank rows are ignored
+ * there exactly as before, and the Zod contract is unchanged.
  *
  * The live totals preview duplicates the two tiny pure helpers from
  * src/lib/money.ts (round-half-up tax rounding and the "MXN $"
@@ -39,7 +39,6 @@ function toCents(raw: string): number {
 type LineRow = {
   key: number;
   description: string;
-  qty: string;
   unitPrice: string;
 };
 
@@ -47,7 +46,7 @@ const DEFAULT_TAX_RATE_BP = "1600";
 
 export function InvoiceLinesEditor() {
   const [rows, setRows] = useState<LineRow[]>([
-    { key: 0, description: "", qty: "1", unitPrice: "" },
+    { key: 0, description: "", unitPrice: "" },
   ]);
   const [nextKey, setNextKey] = useState(1);
   const [taxRateBp, setTaxRateBp] = useState(DEFAULT_TAX_RATE_BP);
@@ -64,7 +63,7 @@ export function InvoiceLinesEditor() {
   function addRow() {
     setRows((current) => [
       ...current,
-      { key: nextKey, description: "", qty: "", unitPrice: "" },
+      { key: nextKey, description: "", unitPrice: "" },
     ]);
     setNextKey((key) => key + 1);
   }
@@ -76,7 +75,7 @@ export function InvoiceLinesEditor() {
   }
 
   const subtotalCents = rows.reduce(
-    (sum, row) => sum + (Number(row.qty) || 0) * toCents(row.unitPrice),
+    (sum, row) => sum + toCents(row.unitPrice),
     0,
   );
   const taxCents = roundHalfUp(
@@ -115,18 +114,6 @@ export function InvoiceLinesEditor() {
               }
               placeholder={`Line item ${index + 1} description`}
               className={`min-w-48 flex-1 ${inputClass}`}
-            />
-            <input
-              name="qty"
-              type="number"
-              min={1}
-              max={10000}
-              value={row.qty}
-              onChange={(event) =>
-                updateRow(row.key, { qty: event.target.value })
-              }
-              placeholder="Qty"
-              className={`w-20 ${inputClass}`}
             />
             <input
               name="unitPrice"

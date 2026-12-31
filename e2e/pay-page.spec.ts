@@ -19,7 +19,7 @@ test("a UI-seeded sent invoice exposes its pay link; the keyless Pay click rende
   page,
 }) => {
   // Seed through the UI only: fresh user, one client, one-item
-  // invoice (3 × $90.00 + 16% IVA = $313.20), then send it.
+  // invoice ($270.00 + 16% IVA = $313.20), then send it.
   await page.goto("/signup");
   await page.getByLabel("Your name").fill("E2E Pay Runner");
   await page
@@ -42,8 +42,7 @@ test("a UI-seeded sent invoice exposes its pay link; the keyless Pay click rende
     .fill(new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10));
   await page.getByLabel("Tax (IVA)").selectOption({ label: "16% IVA" });
   await page.getByPlaceholder("Line item 1 description").fill("Monthly retainer");
-  await page.getByPlaceholder("Qty").first().fill("3");
-  await page.getByPlaceholder("Unit price (MXN)").first().fill("90.00");
+  await page.getByPlaceholder("Unit price (MXN)").first().fill("270.00");
   await page.getByRole("button", { name: "Create invoice" }).click();
   await expect(page).toHaveURL(/\/invoices$/);
 

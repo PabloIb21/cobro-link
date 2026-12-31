@@ -119,9 +119,9 @@ function invoiceInput(clientId: string, dueDate: string = "2030-01-31") {
     dueDate,
     taxRateBp: 1600,
     items: [
-      { description: "API integration", qty: 2, unitPriceCents: 150000 },
-      { description: "Design review", qty: 1, unitPriceCents: 45000 },
-      { description: "Hosting retainer", qty: 3, unitPriceCents: 12500 },
+      { description: "API integration", unitPriceCents: 300000 },
+      { description: "Design review", unitPriceCents: 45000 },
+      { description: "Hosting retainer", unitPriceCents: 37500 },
     ],
   };
 }
@@ -183,14 +183,13 @@ describe.skipIf(!process.env.DATABASE_URL)("invoices domain", () => {
     expect(
       items.map((item) => [
         item.description,
-        item.qty,
         item.unitPriceCents,
         item.position,
       ]),
     ).toEqual([
-      ["API integration", 2, 150000, 0],
-      ["Design review", 1, 45000, 1],
-      ["Hosting retainer", 3, 12500, 2],
+      ["API integration", 300000, 0],
+      ["Design review", 45000, 1],
+      ["Hosting retainer", 37500, 2],
     ]);
   });
 
@@ -473,9 +472,9 @@ describe.skipIf(!process.env.DATABASE_URL)("invoices domain", () => {
     });
     // Items render in authoring order (position), never insert order.
     expect(invoice.items).toEqual([
-      { description: "API integration", qty: 2, unitPriceCents: 150000 },
-      { description: "Design review", qty: 1, unitPriceCents: 45000 },
-      { description: "Hosting retainer", qty: 3, unitPriceCents: 12500 },
+      { description: "API integration", unitPriceCents: 300000 },
+      { description: "Design review", unitPriceCents: 45000 },
+      { description: "Hosting retainer", unitPriceCents: 37500 },
     ]);
   });
 
@@ -488,7 +487,7 @@ describe("invoice input validation", () => {
   const valid = {
     clientId: "1b0e6b34-8f4e-4a52-9f6e-3d2b1a0c9d11",
     dueDate: "2030-01-31",
-    items: [{ description: "Consulting", qty: 1, unitPriceCents: 10000 }],
+    items: [{ description: "Consulting", unitPriceCents: 10000 }],
   };
 
   it("accepts a minimal invoice and defaults the tax rate to 16% IVA", () => {
@@ -517,38 +516,17 @@ describe("invoice input validation", () => {
     ).toBe(false);
   });
 
-  it("rejects qty outside 1..10000 and fractional qty", () => {
-    expect(
-      invoiceInputSchema.safeParse({
-        ...valid,
-        items: [{ description: "X", qty: 0, unitPriceCents: 100 }],
-      }).success,
-    ).toBe(false);
-    expect(
-      invoiceInputSchema.safeParse({
-        ...valid,
-        items: [{ description: "X", qty: 10001, unitPriceCents: 100 }],
-      }).success,
-    ).toBe(false);
-    expect(
-      invoiceInputSchema.safeParse({
-        ...valid,
-        items: [{ description: "X", qty: 1.5, unitPriceCents: 100 }],
-      }).success,
-    ).toBe(false);
-  });
-
   it("rejects unit price cents outside 0..10,000,000", () => {
     expect(
       invoiceInputSchema.safeParse({
         ...valid,
-        items: [{ description: "X", qty: 1, unitPriceCents: -1 }],
+        items: [{ description: "X", unitPriceCents: -1 }],
       }).success,
     ).toBe(false);
     expect(
       invoiceInputSchema.safeParse({
         ...valid,
-        items: [{ description: "X", qty: 1, unitPriceCents: 10_000_001 }],
+        items: [{ description: "X", unitPriceCents: 10_000_001 }],
       }).success,
     ).toBe(false);
   });
@@ -566,13 +544,13 @@ describe("invoice input validation", () => {
     expect(
       invoiceInputSchema.safeParse({
         ...valid,
-        items: [{ description: "   ", qty: 1, unitPriceCents: 100 }],
+        items: [{ description: "   ", unitPriceCents: 100 }],
       }).success,
     ).toBe(false);
     expect(
       invoiceInputSchema.safeParse({
         ...valid,
-        items: [{ description: "x".repeat(201), qty: 1, unitPriceCents: 100 }],
+        items: [{ description: "x".repeat(201), unitPriceCents: 100 }],
       }).success,
     ).toBe(false);
   });

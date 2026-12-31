@@ -47,8 +47,8 @@ export default async function Home() {
       {/*
         Static product preview below the fold: a read-only invoice card
         rendered with the same markup and money format as the real pay
-        page. The values are illustrative and hand-computed (2 × $6,000
-        + 1 × $80 = $12,080 subtotal, 16% IVA = $1,932.80).
+        page. The values are illustrative and hand-computed ($12,000.00
+        + $80.00 = $12,080.00 subtotal, 16% IVA = $1,932.80).
       */}
       <section className="mx-auto w-full max-w-2xl px-6 pb-24">
         <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
@@ -75,7 +75,6 @@ export default async function Home() {
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-zinc-500">
                 <th className="py-2 font-medium">Description</th>
-                <th className="w-16 py-2 text-right font-medium">Qty</th>
                 <th className="py-2 text-right font-medium">Amount</th>
               </tr>
             </thead>
@@ -84,9 +83,6 @@ export default async function Home() {
                 <td className="py-2 text-zinc-700 dark:text-zinc-300">
                   Website redesign
                 </td>
-                <td className="py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">
-                  2
-                </td>
                 <td className="py-2 text-right tabular-nums text-zinc-900 dark:text-zinc-50">
                   MXN $12,000.00
                 </td>
@@ -94,9 +90,6 @@ export default async function Home() {
               <tr>
                 <td className="py-2 text-zinc-700 dark:text-zinc-300">
                   Monthly hosting
-                </td>
-                <td className="py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">
-                  1
                 </td>
                 <td className="py-2 text-right tabular-nums text-zinc-900 dark:text-zinc-50">
                   MXN $80.00

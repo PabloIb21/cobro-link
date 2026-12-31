@@ -102,7 +102,6 @@ export const invoiceItems = pgTable(
       .notNull()
       .references(() => invoices.id, { onDelete: "cascade" }),
     description: text("description").notNull(),
-    qty: integer("qty").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     position: integer("position").notNull().default(0),
   },

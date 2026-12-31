@@ -9,9 +9,9 @@ import { expect, test } from "@playwright/test";
  * src/components/invoice-lines-editor.tsx), role/label-based
  * selectors throughout.
  *
- * Money math asserted below: 2 × $150.00 + 1 × $500.00 = $800.00
- * subtotal, 16% IVA = $128.00, tax-inclusive total $928.00 (integer
- * cents server-side, see src/lib/money.ts).
+ * Money math asserted below: $300.00 + $500.00 = $800.00 subtotal,
+ * 16% IVA = $128.00, tax-inclusive total $928.00 (integer cents
+ * server-side, see src/lib/money.ts).
  */
 
 const PASSWORD = "correct horse battery";
@@ -55,11 +55,9 @@ test("signup → empty dashboard → client → two-item invoice with 16% IVA �
     .fill(new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10));
   await page.getByLabel("Tax (IVA)").selectOption({ label: "16% IVA" });
   await page.getByPlaceholder("Line item 1 description").fill("Design work");
-  await page.getByPlaceholder("Qty").first().fill("2");
-  await page.getByPlaceholder("Unit price (MXN)").first().fill("150.00");
+  await page.getByPlaceholder("Unit price (MXN)").first().fill("300.00");
   await page.getByRole("button", { name: "Add line" }).click();
   await page.getByPlaceholder("Line item 2 description").fill("Hosting");
-  await page.getByPlaceholder("Qty").nth(1).fill("1");
   await page.getByPlaceholder("Unit price (MXN)").nth(1).fill("500.00");
   // The client-side totals preview must match the server's math
   // before the form is ever submitted.

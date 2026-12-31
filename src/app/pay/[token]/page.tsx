@@ -144,7 +144,6 @@ function PayableCard({
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-zinc-500">
             <th className="py-2 font-medium">Description</th>
-            <th className="w-16 py-2 text-right font-medium">Qty</th>
             <th className="py-2 text-right font-medium">Amount</th>
           </tr>
         </thead>
@@ -154,11 +153,8 @@ function PayableCard({
               <td className="py-2 text-zinc-700 dark:text-zinc-300">
                 {item.description}
               </td>
-              <td className="py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">
-                {item.qty}
-              </td>
               <td className="py-2 text-right tabular-nums text-zinc-900 dark:text-zinc-50">
-                {formatMoney(item.qty * item.unitPriceCents, invoice.currency)}
+                {formatMoney(item.unitPriceCents, invoice.currency)}
               </td>
             </tr>
           ))}

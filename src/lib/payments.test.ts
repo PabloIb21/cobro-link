@@ -78,9 +78,9 @@ function invoiceInput(clientId: string) {
     dueDate: "2030-01-31",
     taxRateBp: 1600,
     items: [
-      { description: "API integration", qty: 2, unitPriceCents: 150000 },
-      { description: "Design review", qty: 1, unitPriceCents: 45000 },
-      { description: "Hosting retainer", qty: 3, unitPriceCents: 12500 },
+      { description: "API integration", unitPriceCents: 300000 },
+      { description: "Design review", unitPriceCents: 45000 },
+      { description: "Hosting retainer", unitPriceCents: 37500 },
     ],
   };
 }

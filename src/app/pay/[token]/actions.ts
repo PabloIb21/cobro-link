@@ -44,7 +44,9 @@ export async function payAction(formData: FormData): Promise<void> {
   // Line items are the pre-tax items PLUS an explicit IVA line, so the
   // charged sum is exactly invoice.totalCents — never the bare subtotal.
   const lineItems = invoice.items.map((item) => ({
-    quantity: item.qty,
+    // Every line is a single billed amount (no qty): Stripe requires the
+    // quantity field, so it is always 1.
+    quantity: 1,
     price_data: {
       currency: invoice.currency.toLowerCase(),
       unit_amount: item.unitPriceCents,

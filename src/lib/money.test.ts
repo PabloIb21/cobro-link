@@ -6,8 +6,8 @@ import { computeTotals, DEFAULT_TAX_RATE_BP } from "@/lib/money";
 import { invoiceInputSchema } from "@/lib/validation/invoices";
 
 describe("computeTotals", () => {
-  it("computes a single-item subtotal from qty × unit price", () => {
-    expect(computeTotals([{ qty: 3, unitPriceCents: 12500 }], 0)).toEqual({
+  it("computes a single-item subtotal from the unit price", () => {
+    expect(computeTotals([{ unitPriceCents: 37500 }], 0)).toEqual({
       subtotalCents: 37500,
       taxCents: 0,
       totalCents: 37500,
@@ -17,9 +17,9 @@ describe("computeTotals", () => {
   it("sums a multi-item subtotal", () => {
     const totals = computeTotals(
       [
-        { qty: 2, unitPriceCents: 150000 },
-        { qty: 1, unitPriceCents: 45000 },
-        { qty: 3, unitPriceCents: 12500 },
+        { unitPriceCents: 300000 },
+        { unitPriceCents: 45000 },
+        { unitPriceCents: 37500 },
       ],
       0,
     );
@@ -28,17 +28,17 @@ describe("computeTotals", () => {
 
   it("rounds tax half-up at an exact .5 cent (and down below it)", () => {
     // 5% of 10 cents = 0.5 cents → rounds UP to 1.
-    expect(computeTotals([{ qty: 1, unitPriceCents: 10 }], 500).taxCents).toBe(
+    expect(computeTotals([{ unitPriceCents: 10 }], 500).taxCents).toBe(
       1,
     );
     // 4% of 10 cents = 0.4 cents → rounds DOWN to 0.
-    expect(computeTotals([{ qty: 1, unitPriceCents: 10 }], 400).taxCents).toBe(
+    expect(computeTotals([{ unitPriceCents: 10 }], 400).taxCents).toBe(
       0,
     );
   });
 
   it("applies a zero tax rate without changing the total", () => {
-    expect(computeTotals([{ qty: 2, unitPriceCents: 9999 }], 0)).toEqual({
+    expect(computeTotals([{ unitPriceCents: 19998 }], 0)).toEqual({
       subtotalCents: 19998,
       taxCents: 0,
       totalCents: 19998,
@@ -47,7 +47,7 @@ describe("computeTotals", () => {
 
   it("defaults to 16% IVA when no tax rate is passed", () => {
     expect(DEFAULT_TAX_RATE_BP).toBe(1600);
-    expect(computeTotals([{ qty: 1, unitPriceCents: 10000 }])).toEqual({
+    expect(computeTotals([{ unitPriceCents: 10000 }])).toEqual({
       subtotalCents: 10000,
       taxCents: 1600,
       totalCents: 11600,
@@ -57,9 +57,9 @@ describe("computeTotals", () => {
   it("computes a realistic 3-item invoice with 16% IVA", () => {
     const totals = computeTotals(
       [
-        { qty: 2, unitPriceCents: 150000 }, // $3,000.00
-        { qty: 1, unitPriceCents: 45000 }, // $450.00
-        { qty: 3, unitPriceCents: 12500 }, // $375.00
+        { unitPriceCents: 300000 }, // $3,000.00
+        { unitPriceCents: 45000 }, // $450.00
+        { unitPriceCents: 37500 }, // $375.00
       ],
       1600,
     );
